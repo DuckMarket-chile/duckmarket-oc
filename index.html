@@ -75,6 +75,7 @@
   <img src="logo_pato.png" alt="">
   <h1>Órdenes de compra</h1>
   <div class="quien" id="quien"></div>
+  <button id="usuarios" style="display:none">Usuarios</button>
   <button id="salir" style="display:none">Salir</button>
 </header>
 
@@ -163,6 +164,10 @@ async function iniciarApp() {
   $('#quien').innerHTML = `${esc(S.perfil.nombre)}<br><span class="mini" style="color:#dbe7f3">${esc(S.perfil.rol)}${S.perfil.sucursal_id ? ' · ' + esc(sucNombre(S.perfil.sucursal_id)) : ''}</span>`;
   $('#salir').style.display = 'inline-block';
   $('#salir').onclick = () => { sessionStorage.clear(); S.token = null; location.reload(); };
+  if (S.perfil.rol === 'ADMIN') {
+    $('#usuarios').style.display = 'inline-block';
+    $('#usuarios').onclick = () => pantallaUsuarios();
+  }
   if (S.perfil.rol === 'ENCARGADO') S.sucFiltro = String(S.perfil.sucursal_id);
   await listar();
 }
@@ -431,6 +436,44 @@ async function leerArchivo(f) {
     } catch (e) { alert('No se pudo leer el PDF: ' + e.message); }
   }
   pantallaNueva({ origen: 'SUBIDA_FOTO', lineas: [{ codigo: '', descripcion: '', cantidad: 1, precio_unitario: 0, total: 0, dudosa: true }], nota: 'Foto: escribe los datos a mano. La lectura automática de fotos no está activada todavía.' });
+}
+
+// ---------- usuarios (solo ADMIN): la creación pasa por la función "crear-usuario" ----------
+const FUNCION_USUARIOS = CONFIG.url + '/functions/v1/crear-usuario';
+const ROLES_NUEVOS = ['ENCARGADO', 'GERENTE', 'ADMIN', 'DIGITADOR', 'CONTADOR', 'TESORERO', 'CONSULTA'];
+async function pantallaUsuarios(msg = '', ok = false) {
+  let perfiles = [];
+  try { perfiles = await api('/rest/v1/perfiles?select=nombre,rol,sucursal_id,activo&order=rol,nombre'); } catch (e) { msg = msg || e.message; }
+  $('#app').innerHTML = `
+    <button id="volver">← Volver</button>
+    <div class="card" style="margin-top:10px">
+      <h2>Crear usuario</h2>
+      <div class="grid">
+        <div><label>Nombre</label><input id="u_nombre"></div>
+        <div><label>Correo</label><input id="u_correo" type="email"></div>
+        <div><label>Rol</label><select id="u_rol">${ROLES_NUEVOS.map(r => `<option>${r}</option>`).join('')}</select></div>
+        <div><label>Local (solo encargado)</label><select id="u_suc"><option value="">—</option>${S.sucursales.map(s => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}</select></div>
+        <div><label>Clave inicial (mín. 8 caracteres)</label><input id="u_clave" type="password"></div>
+      </div>
+      <div class="fila" style="margin-top:12px"><button class="p" id="crear">Crear usuario</button></div>
+      <div class="mini" style="margin-top:6px">La persona entra con ese correo y esa clave; luego puede cambiarla en Supabase (o pedirte que la cambies).</div>
+      ${msg ? `<div class="${ok ? 'aviso' : 'error'}">${esc(msg)}</div>` : ''}
+    </div>
+    <div class="card"><h2>Usuarios con acceso</h2>
+      <table><thead><tr><th>Nombre</th><th>Rol</th><th>Local</th><th>Activo</th></tr></thead>
+      <tbody>${perfiles.map(p => `<tr><td>${esc(p.nombre)}</td><td>${esc(p.rol)}</td><td>${p.sucursal_id ? esc(sucNombre(p.sucursal_id)) : '—'}</td><td>${p.activo ? 'Sí' : 'No'}</td></tr>`).join('')}</tbody></table>
+    </div>`;
+  $('#volver').onclick = () => listar();
+  $('#crear').onclick = async () => {
+    const cuerpo = { nombre: $('#u_nombre').value, correo: $('#u_correo').value, rol: $('#u_rol').value, sucursal_id: $('#u_suc').value || null, clave: $('#u_clave').value };
+    $('#crear').disabled = true;
+    try {
+      const r = await fetch(FUNCION_USUARIOS, { method: 'POST', headers: { apikey: CONFIG.key, Authorization: 'Bearer ' + S.token, 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+      const j = await r.json();
+      if (!r.ok) return pantallaUsuarios(j.error || 'No se pudo crear el usuario', false);
+      pantallaUsuarios(`Usuario creado: ${j.correo} (${j.rol}).`, true);
+    } catch (e) { pantallaUsuarios('No se pudo conectar con el servidor: ' + e.message, false); }
+  };
 }
 
 // ---------- arranque ----------
