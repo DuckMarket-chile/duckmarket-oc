@@ -511,7 +511,7 @@ function ventanaEnviar() {
     <div class="mini" style="margin-top:6px">Por correo también se adjunta el PDF: en Mac o teléfono eliges Correo en la hoja para compartir.</div>
     <div class="box">${esc(texto)}</div>
     <div id="msgEnv"></div>
-    <div class="acc" style="justify-content:flex-end"><button id="cancelEnv">Cerrar</button><button id="enviarMail">Enviar por correo</button><button class="wsp" id="abrirWsp">Enviar por WhatsApp</button></div>`);
+    <div class="acc" style="justify-content:flex-end"><button id="cancelEnv">Cerrar</button><button id="enviarMail" disabled>Preparando PDF…</button><button class="wsp" id="abrirWsp" disabled>Preparando PDF…</button></div>`);
   $('#cancelEnv').onclick = () => { cerrarModal(); pintarDetalle(); };
   // El PDF se prepara al abrir la ventana: así el clic en "Enviar" llega directo a la hoja para compartir
   // (Safari no abre la hoja si hay una espera larga después del clic).
@@ -520,6 +520,16 @@ function ventanaEnviar() {
   const pdfListo = pdfOC(nombre).then(f => { archivoListo = f; return f; });
   pdfListo.catch(() => {});
   const msg = (t, cls = 'aviso') => { $('#msgEnv').innerHTML = `<div class="${cls}">${t}</div>`; };
+  // Los botones se activan solo cuando el PDF está listo: así el clic llega directo a la hoja para compartir
+  const poner = (id, texto, activo) => { const b = $(id); if (b) { b.textContent = texto; b.disabled = !activo; } };
+  pdfListo.then(() => {
+    poner('#abrirWsp', 'Enviar por WhatsApp', true);
+    poner('#enviarMail', 'Enviar por correo', true);
+  }).catch(e => {
+    poner('#abrirWsp', 'PDF no disponible', false);
+    poner('#enviarMail', 'PDF no disponible', false);
+    if ($('#msgEnv')) msg('No se pudo crear el PDF: ' + esc(e.message) + '. Cierra y vuelve a abrir esta ventana.', 'error');
+  });
   // canal: 'wsp' o 'mail'
   const enviar = async (canal) => {
     const tel = telefonoWsp($('#telProv').value);
