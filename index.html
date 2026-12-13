@@ -525,11 +525,13 @@ function ventanaEnviar() {
 async function pdfOC(nombre) {
   if (!window.html2pdf) throw new Error('no se cargó el generador de PDF; revisa la conexión y recarga');
   const div = document.createElement('div');
-  div.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;background:#fff';
+  // dentro de la pantalla (el generador no dibuja lo que queda fuera) y tapado por la página
+  div.className = 'hoja';
+  div.style.cssText = 'position:fixed;left:0;top:0;width:794px;background:#fff;z-index:2147483646;padding:24px;box-sizing:border-box;display:block';
   div.innerHTML = htmlOC(S.oc, S.lineas);
   document.body.appendChild(div);
   try {
-    const blob = await html2pdf().set({ margin: 10, filename: nombre, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(div).outputPdf('blob');
+    const blob = await html2pdf().set({ margin: 10, filename: nombre, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, scrollX: 0, scrollY: 0 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(div).outputPdf('blob');
     return new File([blob], nombre, { type: 'application/pdf' });
   } finally { div.remove(); }
 }
