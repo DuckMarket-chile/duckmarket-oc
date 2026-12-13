@@ -339,6 +339,7 @@ function pintarDetalle() {
     <h2 style="margin-top:10px">OC ${o.numero_oc} · ${esc(o.proveedor_nombre || o.proveedor_rut)} ${pillsOC(o)}</h2>
     <div class="etapas"><span class="ok-txt">✓ Creada</span> · ${o.estado === 'BORRADOR' ? '<b>Borrador</b>' : '<span class="ok-txt">✓ Revisada</span> · <b>' + etapa + '</b>'}${o.recepcionada ? ' · <span class="ok-txt">✓ Recepcionada en Crux</span>' : ''}</div>
     ${o.motivo_rechazo ? `<div class="aviso">Motivo del rechazo: ${esc(o.motivo_rechazo)}</div>` : ''}
+    ${o.estado === 'ENVIADA' ? `<div class="aviso"><b>Enviada</b>${o.enviada_en ? ' el ' + new Date(o.enviada_en).toLocaleString('es-CL') : ''}${o.canal_envio ? ' por ' + ({ CORREO: 'correo', WHATSAPP_MANUAL: 'WhatsApp', WHATSAPP_ENLACE: 'WhatsApp (enlace)' }[o.canal_envio] || o.canal_envio) : ''}.</div>` : ''}
     ${o.estado === 'AUTORIZADA' ? '<div class="avisoCrux" style="background:#fffbeb;border-color:#f59e0b;color:#78350f"><b>Autorizada, todavía no enviada al proveedor.</b> Envíala desde Salida (WhatsApp o correo). Cuando salga, quedará como Enviada.</div>' : ''}
     ${o.crux_pendiente ? (esEncargado() && o.sucursal_id === S.perfil.sucursal_id
       ? `<div class="avisoCrux"><b>Gerencia modificó esta OC.</b> Cámbiala también en Crux, en la OC original.<br><span class="mini">Cambios: ${esc(o.crux_detalle || '—')}</span><div class="acc"><button class="p" id="crucesHecho">Ya la cambié en Crux</button></div></div>`
@@ -524,14 +525,15 @@ function ventanaEnviar() {
       if (canal === 'mail') window.location.href = `mailto:${encodeURIComponent(mail)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(texto)}`;
       else window.open(tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto)}` : 'https://web.whatsapp.com/', '_blank');
     }
-    const canalTxt = canal === 'mail' ? 'CORREO' : 'WHATSAPP';
+    const canalTxt = canal === 'mail' ? 'CORREO' : 'WHATSAPP_MANUAL';
     if (enviado) {
-      if (S.oc.estado === 'AUTORIZADA') await cambiarEstado('ENVIADA', { canal_envio: canalTxt });
+      const ok = S.oc.estado === 'AUTORIZADA' ? await cambiarEstado('ENVIADA', { canal_envio: canalTxt }) : true;
+      if (!ok) { msg('El PDF salió, pero no se pudo registrar el envío en el sistema. Vuelve a pulsar el botón de envío para registrarlo.', 'error'); return; }
       msg('PDF enviado desde la hoja para compartir. La OC quedó como Enviada.');
       setTimeout(() => { cerrarModal(); pintarDetalle(); }, 1200);
     } else {
       msg(`PDF descargado como <b>${esc(nombre)}</b>. Adjúntalo al ${canal === 'mail' ? 'correo' : 'mensaje de WhatsApp'} con el clip 📎 y, cuando lo mandes, pulsa <b>Ya la envié</b>.<div class="acc" style="margin-top:8px"><button class="p" id="yaEnvie">Ya la envié</button></div>`);
-      $('#yaEnvie').onclick = async () => { if (S.oc.estado === 'AUTORIZADA') await cambiarEstado('ENVIADA', { canal_envio: canalTxt }); cerrarModal(); pintarDetalle(); };
+      $('#yaEnvie').onclick = async () => { const ok = S.oc.estado === 'AUTORIZADA' ? await cambiarEstado('ENVIADA', { canal_envio: canalTxt }) : true; if (!ok) return; cerrarModal(); pintarDetalle(); };
     }
   };
   $('#abrirWsp').onclick = () => enviar('wsp');
