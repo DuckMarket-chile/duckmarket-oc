@@ -134,7 +134,6 @@
 <div id="hoja"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script>
 // Clave pública del proyecto (la protección real son las reglas de la base: sin sesión no se lee nada).
 const CONFIG = { url: 'https://lpvoupbvhykevbwtqzca.supabase.co', key: 'sb_publishable_A27y9xm0qnUJPL1024DFlw_BoJrzm-b' };
@@ -521,19 +520,55 @@ function ventanaEnviar() {
   $('#enviarMail').onclick = () => enviar('mail');
 }
 
-// PDF de la OC como archivo (para adjuntar)
+// PDF de la OC como archivo (para adjuntar): texto escrito directo en el PDF, sin librerias externas
 async function pdfOC(nombre) {
-  if (!window.html2pdf) throw new Error('no se cargó el generador de PDF; revisa la conexión y recarga');
-  const div = document.createElement('div');
-  // dentro de la pantalla (el generador no dibuja lo que queda fuera) y tapado por la página
-  div.className = 'hoja';
-  div.style.cssText = 'position:fixed;left:0;top:0;width:794px;background:#fff;z-index:2147483646;padding:24px;box-sizing:border-box;display:block';
-  div.innerHTML = htmlOC(S.oc, S.lineas);
-  document.body.appendChild(div);
-  try {
-    const blob = await html2pdf().set({ margin: 10, filename: nombre, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, scrollX: 0, scrollY: 0 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(div).outputPdf('blob');
-    return new File([blob], nombre, { type: 'application/pdf' });
-  } finally { div.remove(); }
+  const suc = sucDe(S.oc.sucursal_id);
+  const total = S.lineas.reduce((a, l) => a + Number(l.total), 0);
+  const fecha = S.oc.fecha ? fch(S.oc.fecha) : '';
+  const enc = (t) => String(t == null ? '' : t).replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
+  const pdfTxt = (t) => enc(t).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  const ancho = (t, size) => enc(t).length * size * 0.5;
+  const ops = [];
+  const T = (x, y, size, t, bold, alin) => {
+    const xx = alin === 'der' ? x - ancho(t, size) : x;
+    ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${xx.toFixed(1)} ${y} Td (${pdfTxt(t)}) Tj ET`);
+  };
+  let y = 790;
+  T(40, y, 9, 'ESTABLECIMIENTOS CENTRO SUR LTDA', true); y -= 14;
+  T(40, y, 9, `RUT 78.966.690-3 · ${enc(suc.direccion || '')}`); y -= 26;
+  T(40, y, 16, `ORDEN DE COMPRA N° ${S.oc.numero_oc}`, true); y -= 18;
+  T(40, y, 10, `Local ${enc(suc.nombre || '')} · Emitida ${fecha}`); y -= 14;
+  if (!['AUTORIZADA', 'ENVIADA'].includes(S.oc.estado)) { T(40, y, 10, 'POR AUTORIZAR', true); y -= 14; }
+  y -= 6;
+  T(40, y, 11, `PROVEEDOR: ${S.oc.proveedor_nombre || ''}`, true); y -= 14;
+  T(40, y, 10, `RUT: ${S.oc.proveedor_rut || ''}`); y -= 22;
+  T(40, y, 9, 'Codigo', true); T(120, y, 9, 'Producto', true); T(400, y, 9, 'Cantidad', true, 'der'); T(470, y, 9, 'Precio unit.', true, 'der'); T(555, y, 9, 'Total', true, 'der');
+  ops.push(`${40} ${y - 3} m 555 ${y - 3} l S`); y -= 16;
+  for (const l of S.lineas) {
+    T(40, y, 9, l.codigo || ''); T(120, y, 9, String(l.descripcion || '').slice(0, 52));
+    T(400, y, 9, String(Number(l.cantidad)), false, 'der'); T(470, y, 9, clp(Number(l.precio_unitario)).replace('$ ', ''), false, 'der'); T(555, y, 9, clp(Number(l.total)).replace('$ ', ''), false, 'der');
+    y -= 14;
+  }
+  ops.push(`40 ${y + 8} m 555 ${y + 8} l S`); y -= 6;
+  T(555, y, 12, `TOTAL ORDEN COMPRA (IVA incluido): ${clp(total)}`, true, 'der');
+  const stream = ops.join('\n');
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offs = [];
+  objs.forEach((o, i) => { offs.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+  pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  const bytes = new Uint8Array(pdf.length);
+  for (let i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i) & 255;
+  return new File([bytes], nombre, { type: 'application/pdf' });
 }
 
 // ---------- PDF con formato de empresa ----------
