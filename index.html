@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1d3557">
+<title>Órdenes de compra · Duck Market</title>
+<link rel="icon" href="logo_pato.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="logo_pato.png">
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:#eef1f5; color:#1f2937; font-size:15px; }
+  header { background:#1d3557; color:#fff; padding:10px 14px; display:flex; align-items:center; gap:10px; position:sticky; top:0; z-index:5; }
+  header img { width:32px; height:32px; }
+  header h1 { font-size:16px; margin:0; font-weight:600; flex:1; }
+  header .quien { font-size:12px; opacity:.9; text-align:right; }
+  main { max-width:1100px; margin:0 auto; padding:14px; }
+  .card { background:#fff; border:1px solid #d7dde6; border-radius:10px; padding:14px; margin-bottom:12px; }
+  h2 { font-size:17px; color:#1d3557; margin:0 0 10px; }
+  label { display:block; font-size:12px; color:#6b7280; text-transform:uppercase; margin:8px 0 3px; }
+  input, select, textarea { width:100%; padding:9px 10px; border:1px solid #cfd6e0; border-radius:7px; font-size:15px; background:#fff; }
+  input.dud { border-color:#d97706; background:#fffbeb; }
+  button { padding:10px 14px; border-radius:7px; border:1px solid #cfd6e0; background:#fff; font-size:14px; cursor:pointer; }
+  button.p { background:#1d3557; color:#fff; border-color:#1d3557; }
+  button.ok { background:#2a9d55; color:#fff; border-color:#2a9d55; }
+  button.no { color:#c0392b; border-color:#e8b4ad; }
+  button.wsp { background:#25d366; color:#fff; border-color:#25d366; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  .fila { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .chip { padding:6px 12px; border-radius:999px; border:1px solid #cfd6e0; background:#fff; font-size:13px; cursor:pointer; }
+  .chip.on { background:#1d3557; color:#fff; border-color:#1d3557; }
+  .oc { display:flex; justify-content:space-between; gap:10px; padding:11px 12px; border:1px solid #e5e7eb; border-radius:9px; margin-bottom:8px; background:#fff; cursor:pointer; }
+  .oc:hover { background:#f5f9ff; }
+  .oc .t1 { font-weight:700; }
+  .oc .t2 { font-size:13px; color:#4b5563; margin-top:2px; }
+  .oc .monto { text-align:right; font-weight:700; white-space:nowrap; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11px; font-weight:700; color:#fff; }
+  .POR_AUTORIZAR { background:#e0a100; } .AUTORIZADA { background:#2a9d55; } .RECHAZADA { background:#c0392b; }
+  .ENVIADA { background:#457b9d; } .ANULADA, .BORRADOR { background:#8a94a6; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:6px 5px; border-bottom:1px solid #eef0f3; }
+  th { font-size:11px; color:#6b7280; text-transform:uppercase; }
+  td input { padding:6px; font-size:14px; }
+  .num { text-align:right; }
+  .aviso { background:#fff7d6; border:1px solid #f0d980; color:#7a5a00; padding:9px 11px; border-radius:7px; font-size:13px; margin:8px 0; }
+  .error { background:#fdecea; border:1px solid #f5c2bb; color:#8a1c12; padding:9px 11px; border-radius:7px; font-size:13px; margin:8px 0; }
+  .mini { font-size:12px; color:#6b7280; }
+  .total { font-size:18px; font-weight:700; text-align:right; margin-top:8px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:640px) { .grid { grid-template-columns:1fr; } header .quien { display:none; } }
+  #hoja { display:none; }
+  @media print {
+    body > *:not(#hoja) { display:none !important; }
+    #hoja { display:block !important; }
+    @page { size:Letter; margin:12mm 14mm; }
+  }
+  .hoja { font-family:Arial,Helvetica,sans-serif; font-size:11.5px; color:#000; }
+  .hoja .head { display:flex; justify-content:space-between; align-items:flex-start; }
+  .hoja .head img { height:84px; }
+  .hoja .titulo { font-size:18px; font-weight:700; text-align:center; margin:12px 0 6px; }
+  .hoja .prov { border-top:1px solid #000; border-bottom:1px solid #000; padding:5px 2px; display:flex; justify-content:space-between; font-size:12px; }
+  .hoja table th { color:#000; border-bottom:1px solid #000; font-size:11px; text-transform:none; }
+  .hoja table td { border:none; font-size:11px; padding:3px 4px; }
+  .hoja .pie { display:flex; justify-content:space-between; border-top:1px solid #000; margin-top:8px; padding-top:5px; font-size:12px; }
+  .hoja .firmas { display:flex; justify-content:space-around; margin-top:60px; }
+  .hoja .firmas div { width:230px; border-top:1px solid #000; text-align:center; padding-top:3px; font-size:11px; }
+  .hoja .sello { text-align:center; color:#c0392b; font-weight:800; margin-top:6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <img src="logo_pato.png" alt="">
+  <h1>Órdenes de compra</h1>
+  <div class="quien" id="quien"></div>
+  <button id="salir" style="display:none">Salir</button>
+</header>
+
+<main id="app"><div class="card">Cargando…</div></main>
+
+<div id="hoja"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+// ---------- configuración (clave pública: la protección real está en las reglas de la base) ----------
+const CONFIG = {
+  url: 'https://lpvoupbvhykevbwtqzca.supabase.co',
+  key: 'sb_publishable_A27y9xm0qnUJPL1024DFlw_BoJrzm-b'   // se completa con la clave pública del proyecto (conexion.json)
+};
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const S = { token: null, uid: null, email: null, perfil: null, sucursales: [], ocs: [], filtro: 'POR_AUTORIZAR', sucFiltro: '', oc: null, lineas: [], historial: [] };
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clp = (n) => '$ ' + Math.round(Number(n) || 0).toLocaleString('es-CL');
+const fch = (f) => f ? f.split('-').reverse().join('-') : '';
+const ESTADOS = { POR_AUTORIZAR: 'Por autorizar', AUTORIZADA: 'Autorizada', RECHAZADA: 'Rechazada', ENVIADA: 'Enviada', ANULADA: 'Anulada', BORRADOR: 'Borrador' };
+
+// ---------- conexión con la base (API REST de Supabase) ----------
+async function api(path, opts = {}) {
+  const h = { apikey: CONFIG.key, 'Content-Type': 'application/json', Authorization: 'Bearer ' + (S.token || CONFIG.key) };
+  if (opts.prefer) h.Prefer = opts.prefer;
+  const r = await fetch(CONFIG.url + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const txt = await r.text();
+  if (!r.ok) throw new Error((JSON.parse(txt || '{}').message) || ('Error ' + r.status));
+  return txt ? JSON.parse(txt) : null;
+}
+async function entrar(correo, clave) {
+  const r = await fetch(CONFIG.url + '/auth/v1/token?grant_type=password', {
+    method: 'POST', headers: { apikey: CONFIG.key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: correo, password: clave })
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error('Correo o clave incorrectos');
+  S.token = j.access_token;
+  sessionStorage.setItem('oc_token', j.access_token);
+  sessionStorage.setItem('oc_refresh', j.refresh_token || '');
+  return j;
+}
+function uidDelToken(tok) {
+  try { return JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch { return null; }
+}
+async function cargarPerfil() {
+  const p = await api(`/rest/v1/perfiles?select=user_id,nombre,rol,sucursal_id,activo&user_id=eq.${S.uid}`);
+  if (!p.length || !p[0].activo) throw new Error('Tu usuario no tiene acceso a esta aplicación. Pide al administrador que te habilite.');
+  S.perfil = p[0];
+  S.sucursales = await api('/rest/v1/sucursales?select=id,codigo,nombre&activa=eq.true&order=id');
+}
+const esGerencia = () => ['ADMIN', 'GERENTE'].includes(S.perfil.rol);
+const sucNombre = (id) => (S.sucursales.find(s => s.id === id) || {}).nombre || '—';
+
+// ---------- pantallas ----------
+function pantallaLogin(msg = '') {
+  $('#app').innerHTML = `
+    <div class="card" style="max-width:380px;margin:30px auto">
+      <h2>Entrar</h2>
+      <div class="mini">Usa tu correo y tu clave de Duck Market.</div>
+      <label>Correo</label><input id="correo" type="email" autocomplete="username">
+      <label>Clave</label><input id="clave" type="password" autocomplete="current-password">
+      <div style="margin-top:12px"><button class="p" id="btnEntrar" style="width:100%">Entrar</button></div>
+      ${msg ? `<div class="error">${esc(msg)}</div>` : ''}
+    </div>`;
+  const go = async () => {
+    try {
+      const j = await entrar($('#correo').value.trim(), $('#clave').value);
+      S.uid = uidDelToken(j.access_token); S.email = $('#correo').value.trim();
+      await iniciarApp();
+    } catch (e) { pantallaLogin(e.message); }
+  };
+  $('#btnEntrar').onclick = go;
+  $('#clave').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+}
+
+async function iniciarApp() {
+  try {
+    await cargarPerfil();
+  } catch (e) {
+    S.token = null; sessionStorage.clear();
+    return pantallaLogin(e.message);
+  }
+  $('#quien').innerHTML = `${esc(S.perfil.nombre)}<br><span class="mini" style="color:#dbe7f3">${esc(S.perfil.rol)}${S.perfil.sucursal_id ? ' · ' + esc(sucNombre(S.perfil.sucursal_id)) : ''}</span>`;
+  $('#salir').style.display = 'inline-block';
+  $('#salir').onclick = () => { sessionStorage.clear(); S.token = null; location.reload(); };
+  if (S.perfil.rol === 'ENCARGADO') S.sucFiltro = String(S.perfil.sucursal_id);
+  await listar();
+}
+
+async function listar() {
+  $('#app').innerHTML = '<div class="card">Cargando órdenes…</div>';
+  try {
+    S.ocs = await api('/rest/v1/oc_cabecera?select=id,sucursal_id,numero_oc,proveedor_rut,proveedor_nombre,fecha,total,estado,origen,creada_por,creada_en&order=fecha.desc,numero_oc.desc&limit=300');
+  } catch (e) { $('#app').innerHTML = `<div class="error">No se pudieron leer las OC: ${esc(e.message)}</div>`; return; }
+  pintarLista();
+}
+
+function pintarLista() {
+  const ocs = S.ocs.filter(o => (S.filtro === 'TODAS' || o.estado === S.filtro) && (!S.sucFiltro || String(o.sucursal_id) === S.sucFiltro));
+  const cuenta = (e) => S.ocs.filter(o => o.estado === e).length;
+  const estados = ['POR_AUTORIZAR', 'AUTORIZADA', 'ENVIADA', 'RECHAZADA', 'TODAS'];
+  const puedeSubir = true;
+  $('#app').innerHTML = `
+    <div class="fila" style="justify-content:space-between;margin-bottom:10px">
+      <div class="fila">${estados.map(e => `<span class="chip ${S.filtro === e ? 'on' : ''}" data-est="${e}">${e === 'TODAS' ? 'Todas' : ESTADOS[e]}${e !== 'TODAS' ? ' (' + cuenta(e) + ')' : ''}</span>`).join('')}</div>
+      ${puedeSubir ? '<button class="p" id="btnNueva">+ Subir / digitar OC</button>' : ''}
+    </div>
+    ${S.perfil.rol !== 'ENCARGADO' ? `<div class="fila" style="margin-bottom:10px"><select id="sucSel" style="max-width:240px"><option value="">Todos los locales</option>${S.sucursales.map(s => `<option value="${s.id}" ${String(s.id) === S.sucFiltro ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select></div>` : ''}
+    <div id="lista">${ocs.length ? ocs.map(o => `
+      <div class="oc" data-id="${o.id}">
+        <div>
+          <div class="t1">OC ${o.numero_oc} · ${esc(o.proveedor_nombre || o.proveedor_rut)}</div>
+          <div class="t2">${esc(sucNombre(o.sucursal_id))} · ${fch(o.fecha)} · ${esc(o.origen.replace('_', ' ').toLowerCase())}</div>
+        </div>
+        <div class="monto">${clp(o.total)}<div style="margin-top:4px"><span class="pill ${o.estado}">${ESTADOS[o.estado]}</span></div></div>
+      </div>`).join('') : '<div class="card mini">No hay órdenes en este filtro.</div>'}</div>`;
+  document.querySelectorAll('[data-est]').forEach(el => el.onclick = () => { S.filtro = el.dataset.est; pintarLista(); });
+  document.querySelectorAll('.oc').forEach(el => el.onclick = () => abrirOC(+el.dataset.id));
+  if ($('#sucSel')) $('#sucSel').onchange = (e) => { S.sucFiltro = e.target.value; pintarLista(); };
+  if ($('#btnNueva')) $('#btnNueva').onclick = () => pantallaNueva();
+}
+
+// ---------- detalle ----------
+async function abrirOC(id) {
+  S.oc = S.ocs.find(o => o.id === id);
+  try {
+    S.lineas = await api(`/rest/v1/oc_lineas?select=*&oc_id=eq.${id}&order=linea`);
+    S.historial = esGerencia() ? await api(`/rest/v1/oc_historial?select=cuando,accion,detalle&oc_id=eq.${id}&order=cuando.desc&limit=20`) : [];
+  } catch (e) { alert('No se pudo abrir la OC: ' + e.message); return; }
+  pintarDetalle();
+}
+
+function pintarDetalle() {
+  const o = S.oc;
+  const editable = ['BORRADOR', 'POR_AUTORIZAR'].includes(o.estado) && (esGerencia() || o.sucursal_id === S.perfil.sucursal_id);
+  const puedeAutorizar = esGerencia() && o.estado === 'POR_AUTORIZAR';
+  const puedeEnviar = esGerencia() && o.estado === 'AUTORIZADA';
+  const total = S.lineas.reduce((a, l) => a + Number(l.total), 0);
+  $('#app').innerHTML = `
+    <button id="volver">← Volver</button>
+    <div class="card" style="margin-top:10px">
+      <h2>OC ${o.numero_oc} · ${esc(o.proveedor_nombre || o.proveedor_rut)} <span class="pill ${o.estado}">${ESTADOS[o.estado]}</span></h2>
+      <div class="grid">
+        <div><label>Local</label><div>${esc(sucNombre(o.sucursal_id))}</div></div>
+        <div><label>Fecha</label><div>${fch(o.fecha)}</div></div>
+        <div><label>RUT proveedor</label><div>${esc(o.proveedor_rut)}</div></div>
+        <div><label>Origen</label><div>${esc(o.origen)}</div></div>
+      </div>
+      ${o.motivo_rechazo ? `<div class="aviso">Motivo del rechazo: ${esc(o.motivo_rechazo)}</div>` : ''}
+    </div>
+    <div class="card">
+      <h2>Productos</h2>
+      <table><thead><tr><th>Código</th><th>Producto</th><th class="num">Cant.</th><th class="num">Precio unit.</th><th class="num">Total</th></tr></thead>
+      <tbody id="tl">${S.lineas.map((l, i) => `<tr>
+        <td>${esc(l.codigo || '')}</td>
+        <td>${editable ? `<input data-i="${i}" data-c="descripcion" value="${esc(l.descripcion)}" class="${l.dudosa ? 'dud' : ''}">` : esc(l.descripcion)}</td>
+        <td class="num">${editable ? `<input data-i="${i}" data-c="cantidad" value="${l.cantidad}" style="width:80px;text-align:right" class="${l.dudosa ? 'dud' : ''}">` : l.cantidad}</td>
+        <td class="num">${editable ? `<input data-i="${i}" data-c="precio_unitario" value="${l.precio_unitario}" style="width:100px;text-align:right" class="${l.dudosa ? 'dud' : ''}">` : clp(l.precio_unitario)}</td>
+        <td class="num">${clp(l.total)}</td></tr>`).join('')}</tbody></table>
+      <div class="total">Total (IVA incluido): ${clp(total)}</div>
+      ${editable ? `<div class="fila" style="margin-top:8px"><button id="guardar">Guardar cambios</button><span class="mini">Los campos amarillos son dudosos: revísalos contra el original.</span></div>` : ''}
+    </div>
+    <div class="card">
+      <h2>Acciones</h2>
+      <div class="fila">
+        ${puedeAutorizar ? '<button class="ok" id="autorizar">✓ Autorizar</button><button class="no" id="rechazar">✕ Rechazar</button>' : ''}
+        <button id="pdf">Ver / imprimir PDF</button>
+        ${puedeEnviar ? '<button class="wsp" id="wsp">Enviar por WhatsApp</button>' : ''}
+      </div>
+      ${puedeEnviar ? `<div class="mini" style="margin-top:8px">WhatsApp: se abre el chat con el texto. Descarga el PDF y arrástralo a la conversación. Número del proveedor: <input id="telProv" placeholder="+56 9 …" style="max-width:220px;display:inline-block"></div>` : ''}
+      ${!esGerencia() && o.estado === 'POR_AUTORIZAR' ? '<div class="mini" style="margin-top:8px">La autorización la hace gerencia.</div>' : ''}
+    </div>
+    ${S.historial.length ? `<div class="card"><h2>Historial</h2><ul class="mini">${S.historial.map(h => `<li>${new Date(h.cuando).toLocaleString('es-CL')} · ${esc(h.accion)}</li>`).join('')}</ul></div>` : ''}
+    <div id="msg"></div>`;
+  $('#volver').onclick = () => listar();
+  document.querySelectorAll('#tl input').forEach(inp => inp.oninput = (e) => {
+    const i = +e.target.dataset.i, c = e.target.dataset.c;
+    S.lineas[i][c] = (c === 'descripcion') ? e.target.value : Number(String(e.target.value).replace(',', '.'));
+    S.lineas[i].total = Math.round(Number(S.lineas[i].cantidad) * Number(S.lineas[i].precio_unitario));
+    pintarTotales();
+  });
+  if ($('#guardar')) $('#guardar').onclick = () => guardarCambios();
+  if ($('#autorizar')) $('#autorizar').onclick = () => cambiarEstado('AUTORIZADA', {});
+  if ($('#rechazar')) $('#rechazar').onclick = () => { const m = prompt('Motivo del rechazo:'); if (m) cambiarEstado('RECHAZADA', { motivo_rechazo: m }); };
+  $('#pdf').onclick = () => imprimirOC();
+  if ($('#wsp')) $('#wsp').onclick = () => enviarWsp();
+}
+function pintarTotales() {
+  const t = S.lineas.reduce((a, l) => a + Number(l.total), 0);
+  document.querySelector('.total').textContent = 'Total (IVA incluido): ' + clp(t);
+}
+
+async function guardarCambios() {
+  const total = S.lineas.reduce((a, l) => a + Number(l.total), 0);
+  try {
+    await api(`/rest/v1/oc_lineas?oc_id=eq.${S.oc.id}`, { method: 'DELETE' });
+    await api('/rest/v1/oc_lineas', { method: 'POST', prefer: 'return=minimal', body: S.lineas.map((l, i) => ({
+      oc_id: S.oc.id, linea: i + 1, codigo: l.codigo, codigo_barra: l.codigo_barra, descripcion: l.descripcion,
+      cantidad: Number(l.cantidad), precio_unitario: Number(l.precio_unitario), total: Math.round(Number(l.total)), dudosa: false })) });
+    await api(`/rest/v1/oc_cabecera?id=eq.${S.oc.id}`, { method: 'PATCH', prefer: 'return=minimal', body: { total } });
+    await api('/rest/v1/oc_historial', { method: 'POST', prefer: 'return=minimal', body: { oc_id: S.oc.id, quien: S.uid, accion: 'EDITADA', detalle: { total } } });
+    S.oc.total = total;
+    $('#msg').innerHTML = '<div class="card mini">Cambios guardados.</div>';
+  } catch (e) { $('#msg').innerHTML = `<div class="error">No se guardó: ${esc(e.message)}</div>`; }
+}
+
+async function cambiarEstado(estado, extra) {
+  const cuerpo = { estado, ...extra };
+  if (estado === 'AUTORIZADA') { cuerpo.autorizada_por = S.uid; cuerpo.autorizada_en = new Date().toISOString(); }
+  try {
+    await api(`/rest/v1/oc_cabecera?id=eq.${S.oc.id}`, { method: 'PATCH', prefer: 'return=minimal', body: cuerpo });
+    await api('/rest/v1/oc_historial', { method: 'POST', prefer: 'return=minimal', body: { oc_id: S.oc.id, quien: S.uid, accion: estado, detalle: extra } });
+    S.oc.estado = estado; Object.assign(S.oc, extra);
+    pintarDetalle();
+  } catch (e) { $('#msg').innerHTML = `<div class="error">No se pudo cambiar el estado: ${esc(e.message)}</div>`; }
+}
+
+// ---------- PDF con formato de empresa (se imprime o guarda como PDF) ----------
+function htmlOC(o, lineas) {
+  const total = lineas.reduce((a, l) => a + Number(l.total), 0);
+  const autorizado = o.estado === 'AUTORIZADA' || o.estado === 'ENVIADA';
+  return `<div class="hoja">
+    <div class="head">
+      <div><b style="font-size:13px">ESTABLECIMIENTOS CENTRO SUR LTDA</b><div><b>${esc(sucNombre(o.sucursal_id))}</b></div><div>RUT 78.966.690-3</div></div>
+      <img src="logo_pato.png" alt="">
+    </div>
+    <div class="titulo">ORDEN DE COMPRA N° ${o.numero_oc}</div>
+    <div class="prov"><span><b>PROVEEDOR:</b> ${esc(o.proveedor_nombre || '')}</span><span><b>RUT:</b> ${esc(o.proveedor_rut)}</span></div>
+    <table style="width:100%;margin-top:6px"><thead><tr><th>Código</th><th>Producto</th><th class="num">Cant.</th><th class="num">Precio unit.</th><th class="num">Total</th></tr></thead>
+    <tbody>${lineas.map(l => `<tr><td>${esc(l.codigo || '')}</td><td>${esc(l.descripcion)}</td><td class="num">${Number(l.cantidad).toLocaleString('es-CL')}</td><td class="num">${Math.round(l.precio_unitario).toLocaleString('es-CL')}</td><td class="num">${Math.round(l.total).toLocaleString('es-CL')}</td></tr>`).join('')}</tbody></table>
+    <div class="pie"><span><b>FECHA:</b> ${fch(o.fecha)}</span><span><b>TOTAL ORDEN COMPRA (IVA incluido): ${Math.round(total).toLocaleString('es-CL')}</b></span></div>
+    ${autorizado ? '' : '<div class="sello">POR AUTORIZAR</div>'}
+    <div class="firmas"><div>FIRMA VENDEDOR</div><div>FIRMA ADMINISTRADOR</div></div>
+  </div>`;
+}
+function imprimirOC() {
+  $('#hoja').innerHTML = htmlOC(S.oc, S.lineas);
+  setTimeout(() => window.print(), 150);
+}
+
+// ---------- enviar por WhatsApp Web (texto listo; el PDF se arrastra a mano) ----------
+function enviarWsp() {
+  const tel = ($('#telProv').value || '').replace(/[^\d]/g, '');
+  if (!tel) { $('#msg').innerHTML = '<div class="error">Escribe el número de WhatsApp del proveedor.</div>'; return; }
+  const total = S.lineas.reduce((a, l) => a + Number(l.total), 0);
+  const texto = `Hola, les enviamos la orden de compra N° ${S.oc.numero_oc} por ${clp(total)} (IVA incluido), entrega ${fch(S.oc.fecha)}. Por favor confirmar recepción. Gracias, Duck Market.`;
+  imprimirOC();
+  window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`, '_blank');
+  $('#msg').innerHTML = '<div class="aviso">Se abrió WhatsApp con el texto. Guarda el PDF (Imprimir → Guardar como PDF) y arrástralo a la conversación.</div>';
+}
+
+// ---------- subir OC (PDF con texto o foto) y revisar antes de guardar ----------
+function pantallaNueva(extraido = null) {
+  const e = extraido || { numero: '', fecha: '', rut: '', proveedor: '', total: '', origen: 'DIGITADA', lineas: [{ codigo: '', descripcion: '', cantidad: 1, precio_unitario: 0, total: 0, dudosa: false }], nota: '' };
+  const sucDefault = S.perfil.rol === 'ENCARGADO' ? S.perfil.sucursal_id : '';
+  $('#app').innerHTML = `
+    <button id="volver">← Volver</button>
+    <div class="card" style="margin-top:10px">
+      <h2>Subir OC</h2>
+      <label>Archivo (PDF con texto o foto)</label>
+      <input type="file" id="archivo" accept="application/pdf,image/*">
+      <div class="mini">PDF generado por Crux: se lee solo. Foto: escribe los datos a mano y revisa todo.</div>
+      <div id="nota">${e.nota ? `<div class="aviso">${esc(e.nota)}</div>` : ''}</div>
+    </div>
+    <div class="card">
+      <h2>Datos (revisar antes de guardar)</h2>
+      <div class="grid">
+        <div><label>Local</label><select id="suc" ${S.perfil.rol === 'ENCARGADO' ? 'disabled' : ''}>${S.sucursales.map(s => `<option value="${s.id}" ${String(s.id) === String(e.sucursal_id || sucDefault) ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select></div>
+        <div><label>N° de OC</label><input id="num" value="${esc(e.numero)}"></div>
+        <div><label>Fecha</label><input id="fec" value="${esc(e.fecha)}" placeholder="AAAA-MM-DD"></div>
+        <div><label>RUT proveedor</label><input id="rut" value="${esc(e.rut)}"></div>
+        <div><label>Nombre en la OC</label><input id="prov" value="${esc(e.proveedor)}"></div>
+        <div><label>Total (IVA incluido)</label><input id="tot" value="${esc(e.total)}"></div>
+      </div>
+      <table style="margin-top:10px"><thead><tr><th>Código</th><th>Producto</th><th class="num">Cant.</th><th class="num">Precio unit.</th></tr></thead>
+      <tbody id="nl">${e.lineas.map((l, i) => `<tr>
+        <td><input data-i="${i}" data-c="codigo" value="${esc(l.codigo)}" style="width:80px"></td>
+        <td><input data-i="${i}" data-c="descripcion" value="${esc(l.descripcion)}" class="${l.dudosa ? 'dud' : ''}"></td>
+        <td><input data-i="${i}" data-c="cantidad" value="${l.cantidad}" style="width:80px" class="${l.dudosa ? 'dud' : ''}"></td>
+        <td><input data-i="${i}" data-c="precio_unitario" value="${l.precio_unitario}" style="width:100px" class="${l.dudosa ? 'dud' : ''}"></td></tr>`).join('')}</tbody></table>
+      <div class="fila" style="margin-top:8px"><button id="masl">+ Línea</button></div>
+      <div class="fila" style="margin-top:14px"><button class="p" id="guardarNueva">Guardar como "Por autorizar"</button></div>
+      <div id="msg"></div>
+    </div>`;
+  $('#volver').onclick = () => listar();
+  $('#archivo').onchange = (ev) => leerArchivo(ev.target.files[0]);
+  $('#masl').onclick = () => { const d = leerFormularioNuevo(); d.lineas.push({ codigo: '', descripcion: '', cantidad: 1, precio_unitario: 0, total: 0 }); pantallaNueva({ ...d, origen: e.origen, nota: e.nota }); };
+  $('#guardarNueva').onclick = () => guardarNueva(e.origen);
+}
+
+function leerFormularioNuevo() {
+  const lineas = [...document.querySelectorAll('#nl input')].reduce((acc, inp) => { (acc[+inp.dataset.i] = acc[+inp.dataset.i] || {})[inp.dataset.c] = inp.value; return acc; }, []);
+  return {
+    sucursal_id: $('#suc') ? $('#suc').value : '', numero: $('#num').value, fecha: $('#fec').value, rut: $('#rut').value, proveedor: $('#prov').value, total: $('#tot').value,
+    lineas: lineas.filter(Boolean).map(l => ({ codigo: l.codigo || '', descripcion: l.descripcion || '', cantidad: Number(String(l.cantidad).replace(',', '.')) || 0, precio_unitario: Number(String(l.precio_unitario).replace(',', '.')) || 0, total: Math.round((Number(String(l.cantidad).replace(',', '.')) || 0) * (Number(String(l.precio_unitario).replace(',', '.')) || 0)), dudosa: false }))
+  };
+}
+
+async function guardarNueva(origen) {
+  const d = leerFormularioNuevo();
+  const total = d.lineas.reduce((a, l) => a + l.total, 0);
+  const cabecera = { sucursal_id: Number(d.sucursal_id), numero_oc: Number(d.numero), proveedor_rut: d.rut.trim(), proveedor_nombre: d.proveedor.trim(), fecha: d.fecha.trim(), total, origen, estado: 'POR_AUTORIZAR', creada_por: S.uid };
+  if (!cabecera.sucursal_id || !cabecera.numero_oc || !cabecera.proveedor_rut || !cabecera.fecha || !d.lineas.length) {
+    $('#msg').innerHTML = '<div class="error">Faltan datos: local, N° de OC, RUT, fecha y al menos una línea.</div>'; return;
+  }
+  try {
+    const [oc] = await api('/rest/v1/oc_cabecera', { method: 'POST', prefer: 'return=representation', body: cabecera });
+    await api('/rest/v1/oc_lineas', { method: 'POST', prefer: 'return=minimal', body: d.lineas.map((l, i) => ({ oc_id: oc.id, linea: i + 1, ...l })) });
+    await api('/rest/v1/oc_historial', { method: 'POST', prefer: 'return=minimal', body: { oc_id: oc.id, quien: S.uid, accion: 'CREADA', detalle: { origen } } });
+    await listar();
+  } catch (e) { $('#msg').innerHTML = `<div class="error">No se guardó: ${esc(e.message)}. ¿Ya existe esa OC en ese local?</div>`; }
+}
+
+// lectura de PDF con texto (mismas reglas que las pruebas con las 4 OC)
+async function leerArchivo(f) {
+  if (!f) return;
+  if (f.type === 'application/pdf' && window.pdfjsLib) {
+    try {
+      const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+      const pag = await pdf.getPage(1);
+      const cont = await pag.getTextContent();
+      const filas = {};
+      cont.items.forEach(it => { const y = Math.round(it.transform[5]); (filas[y] = filas[y] || []).push(it); });
+      const lineas = Object.keys(filas).map(Number).sort((a, b) => b - a)
+        .map(y => filas[y].sort((a, b) => a.transform[4] - b.transform[4]).map(i => i.str).join(' ').replace(/\s+/g, ' ').trim());
+      const texto = lineas.join('\n');
+      const numero = (texto.match(/N°\s*(\d+)/) || [])[1] || '';
+      const rut = (texto.match(/(\d{1,2}\.\d{3}\.\d{3}-[\dKk])/) || [])[1] || '';
+      const prov = ((texto.match(/\d{1,2}\.\d{3}\.\d{3}-[\dKk]\s+(.+?)\s+\d{2}-\d{2}-\d{4}/) || [])[1] || '')
+        .replace(/\s*FECHA\s*:?.*$/i, '').replace(/\s*PROVEEDOR\s*:?\s*/i, ' ').trim();
+      const fecha = (texto.match(/(\d{2})-(\d{2})-(\d{4})/) || []);
+      const fechaISO = fecha.length ? `${fecha[3]}-${fecha[2]}-${fecha[1]}` : '';
+      const pat = /^\s*(\d+)\s+(\S+\s+)?(.+?)\s+([\d,]+(?:\.\d+)?)\s+([\d,]+\.\d{2})\s+([\d.]+)\s*$/;
+      const lin = [];
+      lineas.forEach(l => {
+        const m = l.match(pat);
+        if (m) {
+          const cant = Number(m[4].replace(/,/g, '')), unit = Number(m[5].replace(/,/g, '')), tt = Number(m[6].replace(/\./g, ''));
+          lin.push({ codigo: m[1], descripcion: m[3].trim(), cantidad: cant, precio_unitario: unit, total: tt, dudosa: Math.abs(cant * unit - tt) > 1 });
+        }
+      });
+      const suc = S.sucursales.find(s => texto.toUpperCase().includes(s.nombre.toUpperCase().replace('SAN MARTÍN', 'SAN MARTIN')) || (s.codigo === 'ANDES' && /AV ANDES/.test(texto.toUpperCase())) || (s.codigo === 'SAN MARTIN' && /SAN MARTIN/.test(texto.toUpperCase())) || (s.codigo === 'LAS ENCINAS' && /ENCINAS/.test(texto.toUpperCase())));
+      const dudosas = lin.filter(l => l.dudosa).length;
+      // el total impreso no siempre se lee bien; se usa la suma de las líneas (en las 4 pruebas coincide con el impreso)
+      const tot = String(lin.reduce((a, l) => a + l.total, 0));
+      pantallaNueva({
+        sucursal_id: suc ? suc.id : '', numero: numero, fecha: fechaISO, rut: rut, proveedor: prov, total: tot, origen: 'SUBIDA_PDF', lineas: lin.length ? lin : [{ codigo: '', descripcion: '', cantidad: 1, precio_unitario: 0, total: 0, dudosa: true }],
+        nota: `Datos leídos del PDF: ${lin.length} líneas${dudosas ? `, ${dudosas} dudosas (amarillo)` : ''}. Revisa antes de guardar.`
+      });
+      return;
+    } catch (e) { alert('No se pudo leer el PDF: ' + e.message); }
+  }
+  pantallaNueva({ origen: 'SUBIDA_FOTO', lineas: [{ codigo: '', descripcion: '', cantidad: 1, precio_unitario: 0, total: 0, dudosa: true }], nota: 'Foto: escribe los datos a mano. La lectura automática de fotos no está activada todavía.' });
+}
+
+// ---------- arranque ----------
+(async function arrancar() {
+  const tok = sessionStorage.getItem('oc_token');
+  if (tok) { S.token = tok; S.uid = uidDelToken(tok); await iniciarApp(); }
+  else pantallaLogin();
+})();
+</script>
+</body>
+</html>
