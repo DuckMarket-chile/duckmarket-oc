@@ -280,12 +280,12 @@ function pintarLista() {
     ${ocs.length ? `
     <div class="tabla"><div class="card" style="padding:0;overflow-x:auto"><table>
       <thead><tr><th>N° OC</th><th>Local</th><th>Fecha</th><th>Proveedor</th><th class="num">Total</th><th>Creada por</th><th>Origen</th><th>Estado</th></tr></thead>
-      <tbody>${ocs.map(o => `<tr class="fila-oc" data-id="${o.id}"><td><b>${o.numero_oc}</b></td><td>${esc(sucNombre(o.sucursal_id))}</td><td>${fch(o.fecha)}</td>
+      <tbody>${ocs.map(o => `<tr class="fila-oc" data-id="${o.id}"><td><b>${o.numero_oc}</b></td><td>${esc((sucDe(o.sucursal_id).nombre || ""))}</td><td>${fch(o.fecha)}</td>
         <td>${esc(o.proveedor_nombre || o.proveedor_rut)}</td><td class="num">${num(o.total)}</td><td>${esc(S.nombres[o.creada_por] || '—')}</td>
         <td>${esc(o.origen.replace(/_/g, ' ').toLowerCase())}</td><td>${pillsOC(o)}</td></tr>`).join('')}</tbody></table></div></div>
     <div class="tarjetas">${ocs.map(o => `<div class="tarjeta" data-id="${o.id}">
       <div class="l1"><span>OC ${o.numero_oc}</span><span>${pillsOC(o)}</span></div>
-      <div class="l2">${esc(o.proveedor_nombre || o.proveedor_rut)} · ${esc(sucNombre(o.sucursal_id))}</div>
+      <div class="l2">${esc(o.proveedor_nombre || o.proveedor_rut)} · ${esc((sucDe(o.sucursal_id).nombre || ""))}</div>
       <div class="l2"><b>${clp(o.total)}</b> · ${fch(o.fecha)}</div></div>`).join('')}</div>`
     : '<div class="card mini">No hay órdenes con este filtro.</div>'}
     <div class="mini">Datos: ${ultimo ? 'última OC cargada el ' + new Date(ultimo).toLocaleString('es-CL') : 'sin OC cargadas'}. Las OC llegan del respaldo de Crux y de lo que suben los encargados.</div>`;
@@ -333,7 +333,7 @@ function pintarDetalle() {
       ? `<div class="avisoCrux"><b>Gerencia modificó esta OC.</b> Cámbiala también en Crux, en la OC original.<br><span class="mini">Cambios: ${esc(o.crux_detalle || '—')}</span><div class="acc"><button class="p" id="crucesHecho">Ya la cambié en Crux</button></div></div>`
       : `<div class="avisoCrux"><b>Pendiente:</b> la OC fue modificada en el sistema y el encargado debe cambiarla en Crux.<br><span class="mini">Cambios: ${esc(o.crux_detalle || '—')}</span></div>`) : ''}
     <div class="card"><div class="grid4">
-      <div><div class="e">Local</div><div class="v">${esc(sucNombre(o.sucursal_id))}</div></div>
+      <div><div class="e">Local</div><div class="v">${esc((sucDe(o.sucursal_id).nombre || ""))}</div></div>
       <div><div class="e">Fecha</div><div class="v">${fch(o.fecha)}</div></div>
       <div><div class="e">RUT</div><div class="v">${esc(o.proveedor_rut)}</div></div>
       <div><div class="e">Creada por</div><div class="v">${esc(S.nombres[o.creada_por] || '—')}</div></div>
@@ -519,7 +519,7 @@ function nombreArchivoOC(o) {
   const sanear = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
   const f = String(o.fecha || '').split('-');
   const ddmmaa = f.length === 3 ? f[2] + f[1] + f[0].slice(2) : '';
-  return `OC${o.numero_oc}_${sanear(o.proveedor_nombre || o.proveedor_rut)}_${ddmmaa}_${sanear(sucNombre(o.sucursal_id))}`;
+  return `OC${o.numero_oc}_${sanear(o.proveedor_nombre || o.proveedor_rut)}_${ddmmaa}_${sanear((sucDe(o.sucursal_id).nombre || ""))}`;
 }
 function imprimirOC() {
   $('#hoja').innerHTML = htmlOC(S.oc, S.lineas);
@@ -553,12 +553,21 @@ function pantallaSubir() {
   }
   revisionSubida(S.subida);
 }
+// una OC ya esta en el registro si tiene el mismo N° en el mismo local, o el mismo N° y RUT en otro local
+function ocYaRegistrada(numero, sucursalId, rut) {
+  const n = Number(numero), suc = Number(sucursalId), r = String(rut || '').trim();
+  if (!n) return null;
+  return S.ocs.find(o => Number(o.numero_oc) === n && (o.sucursal_id === suc || (r && o.proveedor_rut === r))) || null;
+}
+const txtDuplicada = (o) => `La OC N° ${o.numero_oc} de ${(sucDe(o.sucursal_id).nombre || "")} (${o.proveedor_nombre || o.proveedor_rut}) ya está en el registro como "${ESTADOS[o.estado] || o.estado}". No se puede subir otra vez.`;
 function revisionSubida(d) {
   const esPdf = d.visor && d.visor.tipo === 'pdf';
+  const dup = ocYaRegistrada(d.numero, d.sucursal_id, d.rut);
   $('#app').innerHTML = `
     <button id="volver">← Cancelar</button>
     <h2 style="margin-top:8px">Revisar OC subida</h2>
     ${d.nota ? `<div class="aviso">${esc(d.nota)}</div>` : ''}
+    ${dup ? `<div class="error"><b>OC repetida.</b> ${esc(txtDuplicada(dup))}</div>` : ''}
     <div class="revision">
       <div class="card">
         <h4>Documento original</h4>
@@ -585,8 +594,8 @@ function revisionSubida(d) {
         <div class="acc"><button id="masl">+ Línea</button></div>
         <div class="total">Total (IVA incluido): <span id="totNuevo">${clp(d.lineas.reduce((a, l) => a + (Number(l.total) || 0), 0))}</span></div>
         <div class="acc">
-          <button id="borrador">Guardar borrador</button>
-          <button class="p" id="guardarNueva">${esEncargado() ? 'Guardar y enviar al gerente' : 'Guardar y generar PDF'}</button>
+          <button id="borrador" ${dup ? 'disabled' : ''}>Guardar borrador</button>
+          <button class="p" id="guardarNueva" ${dup ? 'disabled' : ''}>${esEncargado() ? 'Guardar y enviar al gerente' : 'Guardar y generar PDF'}</button>
         </div>
         <div id="msg"></div>
       </div>
@@ -618,6 +627,9 @@ async function guardarSubida(estado) {
   if (!cab.sucursal_id || !cab.numero_oc || !cab.proveedor_rut || !cab.fecha || !d.lineas.length) {
     $('#msg').innerHTML = '<div class="error">Faltan datos: local, N° de OC, RUT, fecha y al menos una línea.</div>'; return;
   }
+  try { await cargarOCs(); } catch (e) { $('#msg').innerHTML = `<div class="error">No se pudo revisar el registro: ${esc(e.message)}</div>`; return; }
+  const dup = ocYaRegistrada(cab.numero_oc, cab.sucursal_id, cab.proveedor_rut);
+  if (dup) { $('#msg').innerHTML = `<div class="error"><b>OC repetida.</b> ${esc(txtDuplicada(dup))}</div>`; return; }
   try {
     const [oc] = await api('/rest/v1/oc_cabecera', { method: 'POST', prefer: 'return=representation', body: cab });
     await api('/rest/v1/oc_lineas', { method: 'POST', prefer: 'return=minimal', body: d.lineas.map((l, i) => ({ oc_id: oc.id, linea: i + 1, ...l })) });
