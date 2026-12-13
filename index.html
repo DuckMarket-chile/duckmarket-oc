@@ -766,9 +766,9 @@ async function guardarSubida(estado) {
   const dup = ocYaRegistrada(cab.numero_oc, cab.sucursal_id, cab.proveedor_rut);
   if (dup) { $('#msg').innerHTML = `<div class="error"><b>OC repetida.</b> ${esc(txtDuplicada(dup))}</div>`; return; }
   try {
-    const [oc] = await api('/rest/v1/oc_cabecera', { method: 'POST', prefer: 'return=representation', body: cab });
-    await api('/rest/v1/oc_lineas', { method: 'POST', prefer: 'return=minimal', body: d.lineas.map((l, i) => ({ oc_id: oc.id, linea: i + 1, ...l })) });
-    await api('/rest/v1/oc_historial', { method: 'POST', prefer: 'return=minimal', body: { oc_id: oc.id, quien: S.uid, accion: 'CREADA', detalle: { origen: cab.origen, estado } } });
+    // cabecera, lineas e historial se guardan en una sola operacion en la base: si algo falla, no queda nada a medias
+    const ocId = await api('/rest/v1/rpc/guardar_oc_subida', { method: 'POST', body: { p_cab: cab, p_lineas: d.lineas.map(l => ({ codigo: l.codigo || '', descripcion: l.descripcion || '', cantidad: Number(l.cantidad), precio_unitario: Number(l.precio_unitario), total: Math.round(Number(l.total)), dudosa: !!l.dudosa })) } });
+    const oc = { id: Number(ocId) };
     S.subida = null;
     if (!esEncargado() && estado === 'POR_AUTORIZAR') {
       await cargarOCs();
