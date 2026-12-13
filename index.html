@@ -182,7 +182,6 @@ const esAdmin = () => S.perfil.rol === 'ADMIN';
 const esEncargado = () => S.perfil.rol === 'ENCARGADO';
 const puedeSubir = () => esGerencia() || esEncargado();
 const sucDe = (id) => S.sucursales.find(s => s.id === id) || {};
-const sucNombre = (id) => sucDe(id).nombre || '';
 const sucNombre = (id) => sucDe(id).nombre || '—';
 const puedeEditar = (o) => ['BORRADOR', 'POR_AUTORIZAR'].includes(o.estado) && (esGerencia() || o.sucursal_id === S.perfil.sucursal_id);
 
