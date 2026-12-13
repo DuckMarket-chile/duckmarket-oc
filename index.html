@@ -654,7 +654,7 @@ function nombreArchivoOC(o) {
   const sanear = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
   const f = String(o.fecha || '').split('-');
   const ddmmaa = f.length === 3 ? f[2] + f[1] + f[0].slice(2) : '';
-  return `OC${o.numero_oc}_${sanear(o.proveedor_nombre || o.proveedor_rut)}_${ddmmaa}_${sanear((sucDe(o.sucursal_id).nombre || ""))}`;
+  return `OC${o.numero_oc}_${sanear(o.proveedor_nombre || o.proveedor_rut)}_${ddmmaa}_${sanear((sucDe(o.sucursal_id).nombre || "")).toUpperCase()}`;
 }
 function imprimirOC() {
   $('#hoja').innerHTML = htmlOC(S.oc, S.lineas);
