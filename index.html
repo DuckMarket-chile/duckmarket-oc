@@ -259,7 +259,7 @@ async function listar() {
   pintarLista();
 }
 // Las OC ya recepcionadas no se muestran en la lista: se asume que ya llegaron (siguen en la base y cuentan para evitar duplicados)
-const visibleEnLista = (o) => !o.recepcionada;
+const visibleEnLista = (o) => !o.recepcionada || !!S.verOcultas;
 function filtradas() {
   const q = S.buscar.trim().toLowerCase();
   return S.ocs.filter(visibleEnLista).filter(o => (S.filtro === 'TODAS' || o.estado === S.filtro)
@@ -287,7 +287,7 @@ function pintarResultados() {
 }
 function pintarLista() {
   const V = S.ocs.filter(visibleEnLista);
-  const ocultas = S.ocs.length - V.length;
+  const nRecep = S.ocs.filter(o => o.recepcionada).length; // total de recepcionadas (ocultas o no)
   const cuenta = (e) => V.filter(o => o.estado === e).length;
   const monto = V.filter(o => o.estado === 'POR_AUTORIZAR').reduce((a, o) => a + Number(o.total), 0);
   const semana = Date.now() - 7 * 864e5;
@@ -312,8 +312,10 @@ function pintarLista() {
       ${puedeSubir() ? '<button class="p" id="btnSubir" style="margin-left:auto">+ Subir OC del día</button>' : ''}
     </div>
     <div id="resultados"></div>
-    <div class="mini">Datos: ${ultimo ? 'última OC cargada el ' + new Date(ultimo).toLocaleString('es-CL') : 'sin OC cargadas'}. Las OC llegan del respaldo de Crux y de lo que suben los encargados.${ocultas ? ` Ocultas: ${ocultas} OC ya recepcionadas (siguen guardadas).` : ''}</div>`;
+    <div class="mini">Datos: ${ultimo ? 'última OC cargada el ' + new Date(ultimo).toLocaleString('es-CL') : 'sin OC cargadas'}. Las OC llegan del respaldo de Crux y de lo que suben los encargados.
+      ${nRecep ? `<button class="chip ${S.verOcultas ? 'on' : ''}" id="verOcultas" style="margin-left:6px">${S.verOcultas ? 'Ocultar las recepcionadas' : 'Ver las ' + nRecep + ' OC recepcionadas (ocultas)'}</button>` : ''}</div>`;
   document.querySelectorAll('[data-est]').forEach(el => el.onclick = () => { S.filtro = el.dataset.est; pintarLista(); });
+  const vo = $('#verOcultas'); if (vo) vo.onclick = () => { S.verOcultas = !S.verOcultas; pintarLista(); };
   pintarResultados();
   $('#buscar').oninput = (e) => { S.buscar = e.target.value; pintarResultados(); };
   if ($('#sucSel')) $('#sucSel').onchange = (e) => { S.sucFiltro = e.target.value; pintarLista(); };
