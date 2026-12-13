@@ -529,7 +529,21 @@ function ventanaEnviar() {
   $('#enviarMail').onclick = () => enviar('mail');
 }
 
-// PDF de la OC como archivo (para adjuntar): texto escrito directo en el PDF, sin librerias externas
+// PDF de la OC como archivo (para adjuntar): hoja de empresa escrita directo en el PDF
+async function cargarLogoPDF() {
+  const img = new Image();
+  img.src = 'logo_pato.png';
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  const rgb = new Uint8Array(c.width * c.height * 3);
+  for (let i = 0, j = 0; i < d.length; i += 4) { rgb[j++] = d[i]; rgb[j++] = d[i + 1]; rgb[j++] = d[i + 2]; }
+  const z = await new Response(new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer();
+  return { w: c.width, h: c.height, data: new Uint8Array(z) };
+}
 async function pdfOC(nombre) {
   const suc = sucDe(S.oc.sucursal_id);
   const total = S.lineas.reduce((a, l) => a + Number(l.total), 0);
@@ -537,46 +551,82 @@ async function pdfOC(nombre) {
   const enc = (t) => String(t == null ? '' : t).replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
   const pdfTxt = (t) => enc(t).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
   const ancho = (t, size) => enc(t).length * size * 0.5;
+  let logo = null;
+  try { logo = await cargarLogoPDF(); } catch (e) { logo = null; }
   const ops = [];
   const T = (x, y, size, t, bold, alin) => {
     const xx = alin === 'der' ? x - ancho(t, size) : x;
     ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${xx.toFixed(1)} ${y} Td (${pdfTxt(t)}) Tj ET`);
   };
-  let y = 790;
-  T(40, y, 9, 'ESTABLECIMIENTOS CENTRO SUR LTDA', true); y -= 14;
-  T(40, y, 9, `RUT 78.966.690-3 · ${enc(suc.direccion || '')}`); y -= 26;
-  T(40, y, 16, `ORDEN DE COMPRA N° ${S.oc.numero_oc}`, true); y -= 18;
-  T(40, y, 10, `Local ${enc(suc.nombre || '')} · Emitida ${fecha}`); y -= 14;
-  if (!['AUTORIZADA', 'ENVIADA'].includes(S.oc.estado)) { T(40, y, 10, 'POR AUTORIZAR', true); y -= 14; }
-  y -= 6;
+  const linea = (x1, y1, x2, y2) => ops.push(`${x1} ${y1} m ${x2} ${y2} l S`);
+  if (logo) { const h = 74, w = h * logo.w / logo.h; ops.push(`q ${w.toFixed(1)} 0 0 ${h} 40 752 cm /Im1 Do Q`); }
+  const xT = logo ? 130 : 40;
+  T(xT, 806, 14, 'ESTABLECIMIENTOS CENTRO SUR LTDA', true);
+  T(xT, 792, 9, 'RUT 78.966.690-3');
+  T(xT, 780, 9, `${suc.direccion || ''}`.trim());
+  T(xT, 768, 9, `Local ${suc.nombre || ''}`);
+  ops.push('0.85 g 40 740 m 555 740 l S 0 g');
+  T(40, 718, 15, `ORDEN DE COMPRA N° ${S.oc.numero_oc}`, true);
+  T(555, 718, 10, `Emitida ${fecha}`, false, 'der');
+  let y = 696;
+  if (!['AUTORIZADA', 'ENVIADA'].includes(S.oc.estado)) {
+    ops.push('1 0 0 RG 1.5 w 390 690 165 22 re S');
+    ops.push('1 0 0 rg'); T(472.5, 697, 12, 'POR AUTORIZAR', true, 'centro'); ops.push('0 g 0 G');
+  }
+  y = 664;
   T(40, y, 11, `PROVEEDOR: ${S.oc.proveedor_nombre || ''}`, true); y -= 14;
   T(40, y, 10, `RUT: ${S.oc.proveedor_rut || ''}`); y -= 22;
   T(40, y, 9, 'Codigo', true); T(120, y, 9, 'Producto', true); T(400, y, 9, 'Cantidad', true, 'der'); T(470, y, 9, 'Precio unit.', true, 'der'); T(555, y, 9, 'Total', true, 'der');
-  ops.push(`${40} ${y - 3} m 555 ${y - 3} l S`); y -= 16;
+  linea(40, y - 4, 555, y - 4); y -= 18;
   for (const l of S.lineas) {
     T(40, y, 9, l.codigo || ''); T(120, y, 9, String(l.descripcion || '').slice(0, 52));
-    T(400, y, 9, String(Number(l.cantidad)), false, 'der'); T(470, y, 9, clp(Number(l.precio_unitario)).replace('$ ', ''), false, 'der'); T(555, y, 9, clp(Number(l.total)).replace('$ ', ''), false, 'der');
-    y -= 14;
+    T(400, y, 9, String(Number(l.cantidad)), false, 'der');
+    T(470, y, 9, clp(Number(l.precio_unitario)).replace('$ ', ''), false, 'der');
+    T(555, y, 9, clp(Number(l.total)).replace('$ ', ''), false, 'der');
+    y -= 15;
   }
-  ops.push(`40 ${y + 8} m 555 ${y + 8} l S`); y -= 6;
+  linea(40, y + 9, 555, y + 9); y -= 8;
   T(555, y, 12, `TOTAL ORDEN COMPRA (IVA incluido): ${clp(total)}`, true, 'der');
+  for (const [x, t] of [[60, 'Preparado por'], [240, 'Autorizado por'], [420, 'Recibi conforme']]) {
+    linea(x, 130, x + 135, 130); T(x + 67, 118, 9, t, false, 'centro');
+  }
   const stream = ops.join('\n');
-  const objs = [
+  const texto = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>',
-    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >>${logo ? ' /XObject << /Im1 7 0 R >>' : ''} >> >>`
   ];
-  let pdf = '%PDF-1.4\n';
+  const partes = [];
+  const bytesDe = (str) => { const u = new Uint8Array(str.length); for (let i = 0; i < str.length; i++) u[i] = str.charCodeAt(i) & 255; return u; };
+  const objs = [
+    { dict: texto[0] }, { dict: texto[1] }, { dict: texto[2] },
+    { stream: stream },
+    { dict: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>' },
+    { dict: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>' }
+  ];
+  if (logo) objs.push({ imagen: logo });
+  let len = 0;
+  const push = (u) => { partes.push(u); len += u.length; };
+  const str = (t) => push(bytesDe(t));
+  str('%PDF-1.4\n');
   const offs = [];
-  objs.forEach((o, i) => { offs.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
-  const xref = pdf.length;
-  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
-  pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-  const bytes = new Uint8Array(pdf.length);
-  for (let i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i) & 255;
+  objs.forEach((o, i) => {
+    offs.push(len);
+    str(`${i + 1} 0 obj\n`);
+    if (o.dict) str(o.dict + '\n');
+    else if (o.stream !== undefined) { str(`<< /Length ${o.stream.length} >>\nstream\n${o.stream}\nendstream\n`); }
+    else if (o.imagen) {
+      str(`<< /Type /XObject /Subtype /Image /Width ${o.imagen.w} /Height ${o.imagen.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${o.imagen.data.length} >>\nstream\n`);
+      push(o.imagen.data); str('\nendstream\n');
+    }
+    str('endobj\n');
+  });
+  const xref = len;
+  str(`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`);
+  str(offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join(''));
+  str(`trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  const bytes = new Uint8Array(len);
+  let p = 0; for (const u of partes) { bytes.set(u, p); p += u.length; }
   return new File([bytes], nombre, { type: 'application/pdf' });
 }
 
