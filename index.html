@@ -254,6 +254,25 @@ function filtradas() {
     && (!S.sucFiltro || String(o.sucursal_id) === S.sucFiltro)
     && (!q || String(o.numero_oc).includes(q) || (o.proveedor_nombre || '').toLowerCase().includes(q) || (o.proveedor_rut || '').includes(q)));
 }
+// la lista se redibuja sola al buscar: no se toca el campo de busqueda (si no, se pierde el foco al escribir)
+function htmlResultados(ocs) {
+  return `${ocs.length ? `
+    <div class="tabla"><div class="card" style="padding:0;overflow-x:auto"><table>
+      <thead><tr><th>N° OC</th><th>Local</th><th>Fecha</th><th>Proveedor</th><th class="num">Total</th><th>Creada por</th><th>Origen</th><th>Estado</th></tr></thead>
+      <tbody>${ocs.map(o => `<tr class="fila-oc" data-id="${o.id}"><td><b>${o.numero_oc}</b></td><td>${esc((sucDe(o.sucursal_id).nombre || ""))}</td><td>${fch(o.fecha)}</td>
+        <td>${esc(o.proveedor_nombre || o.proveedor_rut)}</td><td class="num">${num(o.total)}</td><td>${esc(S.nombres[o.creada_por] || '—')}</td>
+        <td>${esc(o.origen.replace(/_/g, ' ').toLowerCase())}</td><td>${pillsOC(o)}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="tarjetas">${ocs.map(o => `<div class="tarjeta" data-id="${o.id}">
+      <div class="l1"><span>OC ${o.numero_oc}</span><span>${pillsOC(o)}</span></div>
+      <div class="l2">${esc(o.proveedor_nombre || o.proveedor_rut)} · ${esc((sucDe(o.sucursal_id).nombre || ""))}</div>
+      <div class="l2"><b>${clp(o.total)}</b> · ${fch(o.fecha)}</div></div>`).join('')}</div>`
+    : '<div class="card mini">No hay órdenes con este filtro.</div>'}`;
+}
+function pintarResultados() {
+  const ocs = filtradas();
+  $('#resultados').innerHTML = htmlResultados(ocs);
+  document.querySelectorAll('#resultados [data-id]').forEach(el => el.onclick = () => abrirOC(+el.dataset.id));
+}
 function pintarLista() {
   const cuenta = (e) => S.ocs.filter(o => o.estado === e).length;
   const monto = S.ocs.filter(o => o.estado === 'POR_AUTORIZAR').reduce((a, o) => a + Number(o.total), 0);
@@ -277,21 +296,11 @@ function pintarLista() {
       ${chips.map(([k, t]) => `<span class="chip ${S.filtro === k ? 'on' : ''}" data-est="${k}">${t}${k !== 'TODAS' ? ' (' + cuenta(k) + ')' : ''}</span>`).join('')}
       ${puedeSubir() ? '<button class="p" id="btnSubir" style="margin-left:auto">+ Subir OC del día</button>' : ''}
     </div>
-    ${ocs.length ? `
-    <div class="tabla"><div class="card" style="padding:0;overflow-x:auto"><table>
-      <thead><tr><th>N° OC</th><th>Local</th><th>Fecha</th><th>Proveedor</th><th class="num">Total</th><th>Creada por</th><th>Origen</th><th>Estado</th></tr></thead>
-      <tbody>${ocs.map(o => `<tr class="fila-oc" data-id="${o.id}"><td><b>${o.numero_oc}</b></td><td>${esc((sucDe(o.sucursal_id).nombre || ""))}</td><td>${fch(o.fecha)}</td>
-        <td>${esc(o.proveedor_nombre || o.proveedor_rut)}</td><td class="num">${num(o.total)}</td><td>${esc(S.nombres[o.creada_por] || '—')}</td>
-        <td>${esc(o.origen.replace(/_/g, ' ').toLowerCase())}</td><td>${pillsOC(o)}</td></tr>`).join('')}</tbody></table></div></div>
-    <div class="tarjetas">${ocs.map(o => `<div class="tarjeta" data-id="${o.id}">
-      <div class="l1"><span>OC ${o.numero_oc}</span><span>${pillsOC(o)}</span></div>
-      <div class="l2">${esc(o.proveedor_nombre || o.proveedor_rut)} · ${esc((sucDe(o.sucursal_id).nombre || ""))}</div>
-      <div class="l2"><b>${clp(o.total)}</b> · ${fch(o.fecha)}</div></div>`).join('')}</div>`
-    : '<div class="card mini">No hay órdenes con este filtro.</div>'}
+    <div id="resultados"></div>
     <div class="mini">Datos: ${ultimo ? 'última OC cargada el ' + new Date(ultimo).toLocaleString('es-CL') : 'sin OC cargadas'}. Las OC llegan del respaldo de Crux y de lo que suben los encargados.</div>`;
   document.querySelectorAll('[data-est]').forEach(el => el.onclick = () => { S.filtro = el.dataset.est; pintarLista(); });
-  document.querySelectorAll('[data-id]').forEach(el => el.onclick = () => abrirOC(+el.dataset.id));
-  $('#buscar').oninput = (e) => { S.buscar = e.target.value; pintarLista(); $('#buscar').focus(); };
+  pintarResultados();
+  $('#buscar').oninput = (e) => { S.buscar = e.target.value; pintarResultados(); };
   if ($('#sucSel')) $('#sucSel').onchange = (e) => { S.sucFiltro = e.target.value; pintarLista(); };
   if ($('#btnSubir')) $('#btnSubir').onclick = () => ir('subir');
 }
