@@ -526,12 +526,17 @@ function pantallaSubir() {
     $('#app').innerHTML = `
       <h2>Subir OC del día</h2>
       <div class="card">
-        <div class="drop">Arrastra aquí el PDF de la OC de Crux<br>o toma una foto con el celular<br>
+        <div class="drop" id="zonaDrop">Arrastra aquí el PDF de la OC de Crux<br>o toma una foto con el celular<br>
           <label class="btn p" style="margin-top:10px;cursor:pointer">Elegir archivo<input type="file" id="archivo" accept="application/pdf,image/*" style="display:none"></label></div>
         <div class="mini" style="margin-top:8px">Después de subir, revisa los datos antes de guardar. Los campos dudosos salen en amarillo.</div>
+        <div id="msgSubir"></div>
         <div style="margin-top:12px"><button id="digitar">Digitar sin archivo</button></div>
       </div>`;
     $('#archivo').onchange = (e) => leerArchivo(e.target.files[0]);
+    const zona = $('#zonaDrop');
+    zona.ondragover = (e) => { e.preventDefault(); zona.style.borderColor = '#1d3557'; };
+    zona.ondragleave = () => { zona.style.borderColor = ''; };
+    zona.ondrop = (e) => { e.preventDefault(); zona.style.borderColor = ''; if (e.dataTransfer.files[0]) leerArchivo(e.dataTransfer.files[0]); };
     $('#digitar').onclick = () => { S.subida = { lineas: [{ codigo: '', descripcion: '', cantidad: 1, precio_unitario: 0, total: 0, dudosa: false }], origen: 'DIGITADA', nota: '', visor: null, sucursal_id: sucDefault }; pantallaSubir(); };
     return;
   }
@@ -653,6 +658,12 @@ async function leerArchivo(f) {
         nota: `Datos leídos del PDF: ${lin.length} líneas${dudosas ? `, ${dudosas} dudosas (amarillo)` : ''}. Revisa antes de guardar.` };
       return revisionSubida(S.subida);
     } catch (e) { alert('No se pudo leer el PDF: ' + e.message); }
+  }
+  if (f.type === 'application/pdf' && !window.pdfjsLib) {
+    const m = $('#msgSubir');
+    if (m) m.innerHTML = '<div class="error">No se cargó el lector de PDF (revisa la conexión a internet y recarga la página). Mientras tanto puedes digitar los datos.</div>';
+    else alert('No se cargó el lector de PDF. Revisa la conexión y recarga la página.');
+    return;
   }
   S.subida = { origen: 'SUBIDA_FOTO', visor: { tipo: 'img', url }, sucursal_id: esEncargado() ? S.perfil.sucursal_id : '',
     lineas: [{ codigo: '', descripcion: '', cantidad: 1, precio_unitario: 0, total: 0, dudosa: true }],
