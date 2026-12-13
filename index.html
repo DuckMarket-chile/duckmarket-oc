@@ -195,6 +195,7 @@ function pintarCabecera() {
   if (esGerencia()) items.push(['bitacora', 'Bitácora']);
   if (esAdmin()) items.push(['usuarios', 'Usuarios']);
   $('#nav').style.display = 'flex';
+  $('#app').style.margin = '';
   $('#nav').innerHTML = items.map(([k, t]) => `<div data-n="${k}" class="${S.nav === k ? 'on' : ''}">${t}</div>`).join('');
   $('#nav').querySelectorAll('[data-n]').forEach(el => el.onclick = () => ir(el.dataset.n));
 }
@@ -210,6 +211,7 @@ function ir(n) {
 // ---------- login ----------
 function pantallaLogin(msg = '') {
   $('#nav').style.display = 'none';
+  $('#app').style.margin = '0 auto'; // sin menú, la columna va centrada
   $('#app').innerHTML = `
     <div class="login">
       <h3>Órdenes de compra</h3>
