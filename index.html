@@ -484,6 +484,14 @@ function ventanaRechazar() {
     if (await cambiarEstado('RECHAZADA', { motivo_rechazo: m })) pintarDetalle();
   };
 }
+// Teléfono para WhatsApp: solo dígitos; un celular de 9 dígitos recibe el 56 (Chile)
+function telefonoWsp(texto) {
+  let d = (texto || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.length === 10 && d.startsWith('0')) d = d.slice(1);
+  if (d.length === 9) d = '56' + d;
+  return d;
+}
 function ventanaEnviar() {
   const total = S.lineas.reduce((a, l) => a + Number(l.total), 0);
   const texto = `Hola, les enviamos la orden de compra N° ${S.oc.numero_oc} por ${clp(total)} (IVA incluido), entrega ${fch(S.oc.fecha)}. Por favor confirmar recepción. Gracias, Duck Market.`;
@@ -499,42 +507,54 @@ function ventanaEnviar() {
     <div id="msgEnv"></div>
     <div class="acc" style="justify-content:flex-end"><button id="cancelEnv">Cerrar</button><button id="enviarMail">Enviar por correo</button><button class="wsp" id="abrirWsp">Enviar por WhatsApp</button></div>`);
   $('#cancelEnv').onclick = () => { cerrarModal(); pintarDetalle(); };
+  // El PDF se prepara al abrir la ventana: así el clic en "Enviar" llega directo a la hoja para compartir
+  // (Safari no abre la hoja si hay una espera larga después del clic).
+  const nombre = nombreArchivoOC(S.oc) + '.pdf';
+  let archivoListo = null;
+  const pdfListo = pdfOC(nombre).then(f => { archivoListo = f; return f; });
+  pdfListo.catch(() => {});
   const msg = (t, cls = 'aviso') => { $('#msgEnv').innerHTML = `<div class="${cls}">${t}</div>`; };
   // canal: 'wsp' o 'mail'
   const enviar = async (canal) => {
-    const tel = ($('#telProv').value || '').replace(/[^\d]/g, '');
+    const tel = telefonoWsp($('#telProv').value);
     const mail = ($('#mailProv').value || '').trim();
     if (canal === 'wsp' && !tel && !navigator.share) { msg('Escribe el número de WhatsApp del proveedor.', 'error'); return; }
+    if (canal === 'wsp' && tel && (tel.length < 11 || tel.length > 15)) { msg('Revisa el número: escribe los 9 dígitos del celular (el 56 se agrega solo).', 'error'); return; }
     if (canal === 'mail' && !mail) { msg('Escribe el correo del proveedor.', 'error'); return; }
-    const nombre = nombreArchivoOC(S.oc) + '.pdf';
     const asunto = `Orden de compra N° ${S.oc.numero_oc} - Duck Market`;
+    const canalTxt = canal === 'mail' ? 'CORREO' : 'WHATSAPP_MANUAL';
     let archivo;
-    try { msg('Preparando el PDF…'); archivo = await pdfOC(nombre); }
+    try { archivo = archivoListo || await pdfListo; }
     catch (e) { msg('No se pudo crear el PDF: ' + esc(e.message), 'error'); return; }
-    let enviado = false;
-    try {
-      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
-        await navigator.share({ files: [archivo], title: asunto, text: texto });
-        enviado = true;
-      }
-    } catch (e) { if (e.name === 'AbortError') { msg('Envío cancelado.', 'error'); return; } }
-    if (!enviado) {
+    // Descarga el PDF y abre WhatsApp (o el correo) con el texto, para adjuntarlo a mano
+    const soltar = () => {
       const url = URL.createObjectURL(archivo);
       const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       if (canal === 'mail') window.location.href = `mailto:${encodeURIComponent(mail)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(texto)}`;
       else window.open(tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto)}` : 'https://web.whatsapp.com/', '_blank');
-    }
-    const canalTxt = canal === 'mail' ? 'CORREO' : 'WHATSAPP_MANUAL';
-    if (enviado) {
+      msg(`PDF descargado como <b>${esc(nombre)}</b>. Adjúntalo al ${canal === 'mail' ? 'correo' : 'mensaje de WhatsApp'} con el clip 📎 y, cuando lo mandes, pulsa <b>Ya la envié</b>.<div class="acc" style="margin-top:8px"><button class="p" id="yaEnvie">Ya la envié</button></div>`);
+      $('#yaEnvie').onclick = async () => { const ok = S.oc.estado === 'AUTORIZADA' ? await cambiarEstado('ENVIADA', { canal_envio: canalTxt }) : true; if (!ok) return; cerrarModal(); pintarDetalle(); };
+    };
+    if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+      try {
+        await navigator.share({ files: [archivo], title: asunto, text: texto });
+      } catch (e) {
+        if (e.name === 'AbortError') {
+          // La hoja se cerró (o no alcanzó a abrirse): no descargamos sin que lo pida el usuario
+          msg('La hoja para compartir se cerró sin enviar.<div class="acc" style="margin-top:8px"><button class="p" id="descargar">Descargar PDF y abrir WhatsApp</button></div>', 'aviso');
+          $('#descargar').onclick = soltar;
+          return;
+        }
+        soltar(); return;  // otro error del navegador: usar la descarga
+      }
       const ok = S.oc.estado === 'AUTORIZADA' ? await cambiarEstado('ENVIADA', { canal_envio: canalTxt }) : true;
       if (!ok) { msg('El PDF salió, pero no se pudo registrar el envío en el sistema. Vuelve a pulsar el botón de envío para registrarlo.', 'error'); return; }
       msg('PDF enviado desde la hoja para compartir. La OC quedó como Enviada.');
       setTimeout(() => { cerrarModal(); pintarDetalle(); }, 1200);
-    } else {
-      msg(`PDF descargado como <b>${esc(nombre)}</b>. Adjúntalo al ${canal === 'mail' ? 'correo' : 'mensaje de WhatsApp'} con el clip 📎 y, cuando lo mandes, pulsa <b>Ya la envié</b>.<div class="acc" style="margin-top:8px"><button class="p" id="yaEnvie">Ya la envié</button></div>`);
-      $('#yaEnvie').onclick = async () => { const ok = S.oc.estado === 'AUTORIZADA' ? await cambiarEstado('ENVIADA', { canal_envio: canalTxt }) : true; if (!ok) return; cerrarModal(); pintarDetalle(); };
+      return;
     }
+    soltar();
   };
   $('#abrirWsp').onclick = () => enviar('wsp');
   $('#enviarMail').onclick = () => enviar('mail');
