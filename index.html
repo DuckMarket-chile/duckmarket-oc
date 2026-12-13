@@ -248,9 +248,11 @@ async function listar() {
   try { await cargarOCs(); } catch (e) { $('#app').innerHTML = `<div class="error">No se pudieron leer las OC: ${esc(e.message)}</div>`; return; }
   pintarLista();
 }
+// Las OC ya recepcionadas no se muestran en la lista: se asume que ya llegaron (siguen en la base y cuentan para evitar duplicados)
+const visibleEnLista = (o) => !o.recepcionada;
 function filtradas() {
   const q = S.buscar.trim().toLowerCase();
-  return S.ocs.filter(o => (S.filtro === 'TODAS' || o.estado === S.filtro)
+  return S.ocs.filter(visibleEnLista).filter(o => (S.filtro === 'TODAS' || o.estado === S.filtro)
     && (!S.sucFiltro || String(o.sucursal_id) === S.sucFiltro)
     && (!q || String(o.numero_oc).includes(q) || (o.proveedor_nombre || '').toLowerCase().includes(q) || (o.proveedor_rut || '').includes(q)));
 }
@@ -274,11 +276,13 @@ function pintarResultados() {
   document.querySelectorAll('#resultados [data-id]').forEach(el => el.onclick = () => abrirOC(+el.dataset.id));
 }
 function pintarLista() {
-  const cuenta = (e) => S.ocs.filter(o => o.estado === e).length;
-  const monto = S.ocs.filter(o => o.estado === 'POR_AUTORIZAR').reduce((a, o) => a + Number(o.total), 0);
+  const V = S.ocs.filter(visibleEnLista);
+  const ocultas = S.ocs.length - V.length;
+  const cuenta = (e) => V.filter(o => o.estado === e).length;
+  const monto = V.filter(o => o.estado === 'POR_AUTORIZAR').reduce((a, o) => a + Number(o.total), 0);
   const semana = Date.now() - 7 * 864e5;
-  const autSemana = S.ocs.filter(o => o.estado === 'AUTORIZADA' && o.autorizada_en && new Date(o.autorizada_en) > semana).length;
-  const sinConfirmar = S.ocs.filter(o => o.estado === 'ENVIADA' && !o.enviada_en).length;
+  const autSemana = V.filter(o => o.estado === 'AUTORIZADA' && o.autorizada_en && new Date(o.autorizada_en) > semana).length;
+  const sinConfirmar = V.filter(o => o.estado === 'ENVIADA' && !o.enviada_en).length;
   const ocs = filtradas();
   const ultimo = S.ocs.reduce((m, o) => (o.creada_en && o.creada_en > m ? o.creada_en : m), '');
   const chips = [['POR_AUTORIZAR', 'Por autorizar'], ['AUTORIZADA', 'Autorizadas'], ['RECHAZADA', 'Rechazadas'], ['ENVIADA', 'Enviadas'], ['TODAS', 'Todas']];
@@ -290,7 +294,7 @@ function pintarLista() {
       <div class="kpi"><div class="n" style="color:#2a9d55">${autSemana}</div><div class="t">Autorizadas esta semana</div></div>
       <div class="kpi"><div class="n">${sinConfirmar}</div><div class="t">Enviadas sin confirmar</div></div>
     </div>` : ''}
-    ${S.ocs.filter(o => o.estado === 'AUTORIZADA').length ? `<div class="aviso"><b>${S.ocs.filter(o => o.estado === 'AUTORIZADA').length}</b> OC autorizadas todavía sin enviar al proveedor.</div>` : ''}
+    ${V.filter(o => o.estado === 'AUTORIZADA').length ? `<div class="aviso"><b>${V.filter(o => o.estado === 'AUTORIZADA').length}</b> OC autorizadas todavía sin enviar al proveedor.</div>` : ''}
     <div class="barra">
       <input id="buscar" placeholder="Buscar proveedor o N° de OC…" style="width:240px" value="${esc(S.buscar)}">
       ${esEncargado() ? '' : `<select id="sucSel"><option value="">Todos los locales</option>${S.sucursales.map(s => `<option value="${s.id}" ${String(s.id) === S.sucFiltro ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>`}
@@ -298,7 +302,7 @@ function pintarLista() {
       ${puedeSubir() ? '<button class="p" id="btnSubir" style="margin-left:auto">+ Subir OC del día</button>' : ''}
     </div>
     <div id="resultados"></div>
-    <div class="mini">Datos: ${ultimo ? 'última OC cargada el ' + new Date(ultimo).toLocaleString('es-CL') : 'sin OC cargadas'}. Las OC llegan del respaldo de Crux y de lo que suben los encargados.</div>`;
+    <div class="mini">Datos: ${ultimo ? 'última OC cargada el ' + new Date(ultimo).toLocaleString('es-CL') : 'sin OC cargadas'}. Las OC llegan del respaldo de Crux y de lo que suben los encargados.${ocultas ? ` Ocultas: ${ocultas} OC ya recepcionadas (siguen guardadas).` : ''}</div>`;
   document.querySelectorAll('[data-est]').forEach(el => el.onclick = () => { S.filtro = el.dataset.est; pintarLista(); });
   pintarResultados();
   $('#buscar').oninput = (e) => { S.buscar = e.target.value; pintarResultados(); };
