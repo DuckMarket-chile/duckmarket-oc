@@ -290,6 +290,7 @@ function pintarLista() {
       <div class="kpi"><div class="n" style="color:#2a9d55">${autSemana}</div><div class="t">Autorizadas esta semana</div></div>
       <div class="kpi"><div class="n">${sinConfirmar}</div><div class="t">Enviadas sin confirmar</div></div>
     </div>` : ''}
+    ${S.ocs.filter(o => o.estado === 'AUTORIZADA').length ? `<div class="aviso"><b>${S.ocs.filter(o => o.estado === 'AUTORIZADA').length}</b> OC autorizadas todavía sin enviar al proveedor.</div>` : ''}
     <div class="barra">
       <input id="buscar" placeholder="Buscar proveedor o N° de OC…" style="width:240px" value="${esc(S.buscar)}">
       ${esEncargado() ? '' : `<select id="sucSel"><option value="">Todos los locales</option>${S.sucursales.map(s => `<option value="${s.id}" ${String(s.id) === S.sucFiltro ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>`}
@@ -338,6 +339,7 @@ function pintarDetalle() {
     <h2 style="margin-top:10px">OC ${o.numero_oc} · ${esc(o.proveedor_nombre || o.proveedor_rut)} ${pillsOC(o)}</h2>
     <div class="etapas"><span class="ok-txt">✓ Creada</span> · ${o.estado === 'BORRADOR' ? '<b>Borrador</b>' : '<span class="ok-txt">✓ Revisada</span> · <b>' + etapa + '</b>'}${o.recepcionada ? ' · <span class="ok-txt">✓ Recepcionada en Crux</span>' : ''}</div>
     ${o.motivo_rechazo ? `<div class="aviso">Motivo del rechazo: ${esc(o.motivo_rechazo)}</div>` : ''}
+    ${o.estado === 'AUTORIZADA' ? '<div class="avisoCrux" style="background:#fffbeb;border-color:#f59e0b;color:#78350f"><b>Autorizada, todavía no enviada al proveedor.</b> Envíala desde Salida (WhatsApp o correo). Cuando salga, quedará como Enviada.</div>' : ''}
     ${o.crux_pendiente ? (esEncargado() && o.sucursal_id === S.perfil.sucursal_id
       ? `<div class="avisoCrux"><b>Gerencia modificó esta OC.</b> Cámbiala también en Crux, en la OC original.<br><span class="mini">Cambios: ${esc(o.crux_detalle || '—')}</span><div class="acc"><button class="p" id="crucesHecho">Ya la cambié en Crux</button></div></div>`
       : `<div class="avisoCrux"><b>Pendiente:</b> la OC fue modificada en el sistema y el encargado debe cambiarla en Crux.<br><span class="mini">Cambios: ${esc(o.crux_detalle || '—')}</span></div>`) : ''}
@@ -522,8 +524,15 @@ function ventanaEnviar() {
       if (canal === 'mail') window.location.href = `mailto:${encodeURIComponent(mail)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(texto)}`;
       else window.open(tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto)}` : 'https://web.whatsapp.com/', '_blank');
     }
-    if (S.oc.estado === 'AUTORIZADA') await cambiarEstado('ENVIADA', { canal_envio: canal === 'mail' ? 'CORREO' : 'WHATSAPP' });
-    msg(enviado ? 'PDF enviado desde la hoja para compartir.' : `PDF descargado como <b>${esc(nombre)}</b>. Adjúntalo al ${canal === 'mail' ? 'correo' : 'mensaje de WhatsApp'} con el clip 📎.`);
+    const canalTxt = canal === 'mail' ? 'CORREO' : 'WHATSAPP';
+    if (enviado) {
+      if (S.oc.estado === 'AUTORIZADA') await cambiarEstado('ENVIADA', { canal_envio: canalTxt });
+      msg('PDF enviado desde la hoja para compartir. La OC quedó como Enviada.');
+      setTimeout(() => { cerrarModal(); pintarDetalle(); }, 1200);
+    } else {
+      msg(`PDF descargado como <b>${esc(nombre)}</b>. Adjúntalo al ${canal === 'mail' ? 'correo' : 'mensaje de WhatsApp'} con el clip 📎 y, cuando lo mandes, pulsa <b>Ya la envié</b>.<div class="acc" style="margin-top:8px"><button class="p" id="yaEnvie">Ya la envié</button></div>`);
+      $('#yaEnvie').onclick = async () => { if (S.oc.estado === 'AUTORIZADA') await cambiarEstado('ENVIADA', { canal_envio: canalTxt }); cerrarModal(); pintarDetalle(); };
+    }
   };
   $('#abrirWsp').onclick = () => enviar('wsp');
   $('#enviarMail').onclick = () => enviar('mail');
