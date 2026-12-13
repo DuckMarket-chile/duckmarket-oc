@@ -514,8 +514,18 @@ function htmlOC(o, lineas) {
     <div class="firmas"><div>FIRMA VENDEDOR</div><div>FIRMA ADMINISTRADOR</div></div>
   </div>`;
 }
+// nombre del archivo al guardar como PDF: OC<numero>_<proveedor>_<DDMMAA>_<local>
+function nombreArchivoOC(o) {
+  const sanear = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const f = String(o.fecha || '').split('-');
+  const ddmmaa = f.length === 3 ? f[2] + f[1] + f[0].slice(2) : '';
+  return `OC${o.numero_oc}_${sanear(o.proveedor_nombre || o.proveedor_rut)}_${ddmmaa}_${sanear(sucNombre(o.sucursal_id))}`;
+}
 function imprimirOC() {
   $('#hoja').innerHTML = htmlOC(S.oc, S.lineas);
+  const titulo = document.title;
+  document.title = nombreArchivoOC(S.oc);
+  window.onafterprint = () => { document.title = titulo; window.onafterprint = null; };
   setTimeout(() => window.print(), 150);
 }
 
