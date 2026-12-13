@@ -134,6 +134,7 @@
 <div id="hoja"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script>
 // Clave pública del proyecto (la protección real son las reglas de la base: sin sesión no se lee nada).
 const CONFIG = { url: 'https://lpvoupbvhykevbwtqzca.supabase.co', key: 'sb_publishable_A27y9xm0qnUJPL1024DFlw_BoJrzm-b' };
@@ -476,23 +477,52 @@ function ventanaEnviar() {
   const total = S.lineas.reduce((a, l) => a + Number(l.total), 0);
   const texto = `Hola, les enviamos la orden de compra N° ${S.oc.numero_oc} por ${clp(total)} (IVA incluido), entrega ${fch(S.oc.fecha)}. Por favor confirmar recepción. Gracias, Duck Market.`;
   modal(`<h3>Enviar OC ${S.oc.numero_oc} por WhatsApp</h3>
-    <div class="opc"><b>B · Adjuntar a mano</b><span class="tag">versión 1</span>
-      <p>Se abre WhatsApp Web con el texto listo. Imprime o guarda el PDF y arrástralo a la conversación.</p></div>
+    <div class="opc"><b>Enviar el PDF por WhatsApp</b><span class="tag">versión 1</span>
+      <p>Crea el PDF de la OC y lo adjunta: en el teléfono o en Mac se abre la hoja para compartir; elige WhatsApp y el proveedor. Si el equipo no tiene esa hoja, descarga el PDF y abre WhatsApp con el texto para que lo arrastres.</p></div>
     <div class="opc" style="opacity:.6"><b>A · Enlace temporal al PDF</b><span class="tag">más adelante</span><p>Enlace que vence en 7 días.</p></div>
     <div class="opc" style="opacity:.6"><b>C · API de WhatsApp Business (Meta)</b><span class="tag">más adelante</span><p>Adjunto automático. Requiere cuenta Meta verificada y costo por conversación.</p></div>
     <label class="l">Número del proveedor (con código de país)</label><input id="telProv" class="w100" placeholder="+56 9 …">
     <div class="box">${esc(texto)}</div>
     <div id="msgEnv"></div>
-    <div class="acc" style="justify-content:flex-end"><button id="cancelEnv">Cerrar</button><button class="wsp" id="abrirWsp">Abrir WhatsApp y el PDF</button></div>`);
+    <div class="acc" style="justify-content:flex-end"><button id="cancelEnv">Cerrar</button><button class="wsp" id="abrirWsp">Enviar por WhatsApp</button></div>`);
   $('#cancelEnv').onclick = () => { cerrarModal(); pintarDetalle(); };
   $('#abrirWsp').onclick = async () => {
+    const msg = (t, cls = 'aviso') => { $('#msgEnv').innerHTML = `<div class="${cls}">${t}</div>`; };
     const tel = ($('#telProv').value || '').replace(/[^\d]/g, '');
-    if (!tel) { $('#msgEnv').innerHTML = '<div class="error">Escribe el número de WhatsApp del proveedor.</div>'; return; }
-    imprimirOC();
-    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`, '_blank');
-    if (S.oc.estado === 'AUTORIZADA') await cambiarEstado('ENVIADA', { canal_envio: 'WHATSAPP_MANUAL' });
-    $('#msgEnv').innerHTML = '<div class="aviso">Se abrió WhatsApp. Arrastra el PDF a la conversación (si no se abrió, usa Guardar como PDF).</div>';
+    const nombre = nombreArchivoOC(S.oc) + '.pdf';
+    let archivo;
+    try { msg('Preparando el PDF…'); archivo = await pdfOC(nombre); }
+    catch (e) { msg('No se pudo crear el PDF: ' + esc(e.message), 'error'); return; }
+    let enviado = false;
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        await navigator.share({ files: [archivo], title: nombre, text: texto });
+        enviado = true;
+      }
+    } catch (e) { if (e.name === 'AbortError') { msg('Envío cancelado.', 'error'); return; } }
+    if (!enviado) {
+      const url = URL.createObjectURL(archivo);
+      const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      if (tel) window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`, '_blank');
+      else window.open('https://web.whatsapp.com/', '_blank');
+    }
+    if (S.oc.estado === 'AUTORIZADA') await cambiarEstado('ENVIADA', { canal_envio: 'WHATSAPP' });
+    msg(enviado ? 'PDF enviado desde la hoja para compartir.' : `PDF descargado como <b>${esc(nombre)}</b>. En WhatsApp, usa el clip 📎 y elige ese archivo.`);
   };
+}
+
+// PDF de la OC como archivo (para adjuntar)
+async function pdfOC(nombre) {
+  if (!window.html2pdf) throw new Error('no se cargó el generador de PDF; revisa la conexión y recarga');
+  const div = document.createElement('div');
+  div.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;background:#fff';
+  div.innerHTML = htmlOC(S.oc, S.lineas);
+  document.body.appendChild(div);
+  try {
+    const blob = await html2pdf().set({ margin: 10, filename: nombre, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(div).outputPdf('blob');
+    return new File([blob], nombre, { type: 'application/pdf' });
+  } finally { div.remove(); }
 }
 
 // ---------- PDF con formato de empresa ----------
