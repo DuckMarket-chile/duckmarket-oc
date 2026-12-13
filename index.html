@@ -482,21 +482,28 @@ function ventanaEnviar() {
     <div class="opc" style="opacity:.6"><b>A · Enlace temporal al PDF</b><span class="tag">más adelante</span><p>Enlace que vence en 7 días.</p></div>
     <div class="opc" style="opacity:.6"><b>C · API de WhatsApp Business (Meta)</b><span class="tag">más adelante</span><p>Adjunto automático. Requiere cuenta Meta verificada y costo por conversación.</p></div>
     <label class="l">Número del proveedor (con código de país)</label><input id="telProv" class="w100" placeholder="+56 9 …">
+    <label class="l">Correo del proveedor</label><input id="mailProv" class="w100" type="email" placeholder="proveedor@correo.cl">
+    <div class="mini" style="margin-top:6px">Por correo también se adjunta el PDF: en Mac o teléfono eliges Correo en la hoja para compartir.</div>
     <div class="box">${esc(texto)}</div>
     <div id="msgEnv"></div>
-    <div class="acc" style="justify-content:flex-end"><button id="cancelEnv">Cerrar</button><button class="wsp" id="abrirWsp">Enviar por WhatsApp</button></div>`);
+    <div class="acc" style="justify-content:flex-end"><button id="cancelEnv">Cerrar</button><button id="enviarMail">Enviar por correo</button><button class="wsp" id="abrirWsp">Enviar por WhatsApp</button></div>`);
   $('#cancelEnv').onclick = () => { cerrarModal(); pintarDetalle(); };
-  $('#abrirWsp').onclick = async () => {
-    const msg = (t, cls = 'aviso') => { $('#msgEnv').innerHTML = `<div class="${cls}">${t}</div>`; };
+  const msg = (t, cls = 'aviso') => { $('#msgEnv').innerHTML = `<div class="${cls}">${t}</div>`; };
+  // canal: 'wsp' o 'mail'
+  const enviar = async (canal) => {
     const tel = ($('#telProv').value || '').replace(/[^\d]/g, '');
+    const mail = ($('#mailProv').value || '').trim();
+    if (canal === 'wsp' && !tel && !navigator.share) { msg('Escribe el número de WhatsApp del proveedor.', 'error'); return; }
+    if (canal === 'mail' && !mail) { msg('Escribe el correo del proveedor.', 'error'); return; }
     const nombre = nombreArchivoOC(S.oc) + '.pdf';
+    const asunto = `Orden de compra N° ${S.oc.numero_oc} - Duck Market`;
     let archivo;
     try { msg('Preparando el PDF…'); archivo = await pdfOC(nombre); }
     catch (e) { msg('No se pudo crear el PDF: ' + esc(e.message), 'error'); return; }
     let enviado = false;
     try {
       if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
-        await navigator.share({ files: [archivo], title: nombre, text: texto });
+        await navigator.share({ files: [archivo], title: asunto, text: texto });
         enviado = true;
       }
     } catch (e) { if (e.name === 'AbortError') { msg('Envío cancelado.', 'error'); return; } }
@@ -504,12 +511,14 @@ function ventanaEnviar() {
       const url = URL.createObjectURL(archivo);
       const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      if (tel) window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`, '_blank');
-      else window.open('https://web.whatsapp.com/', '_blank');
+      if (canal === 'mail') window.location.href = `mailto:${encodeURIComponent(mail)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(texto)}`;
+      else window.open(tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto)}` : 'https://web.whatsapp.com/', '_blank');
     }
-    if (S.oc.estado === 'AUTORIZADA') await cambiarEstado('ENVIADA', { canal_envio: 'WHATSAPP' });
-    msg(enviado ? 'PDF enviado desde la hoja para compartir.' : `PDF descargado como <b>${esc(nombre)}</b>. En WhatsApp, usa el clip 📎 y elige ese archivo.`);
+    if (S.oc.estado === 'AUTORIZADA') await cambiarEstado('ENVIADA', { canal_envio: canal === 'mail' ? 'CORREO' : 'WHATSAPP' });
+    msg(enviado ? 'PDF enviado desde la hoja para compartir.' : `PDF descargado como <b>${esc(nombre)}</b>. Adjúntalo al ${canal === 'mail' ? 'correo' : 'mensaje de WhatsApp'} con el clip 📎.`);
   };
+  $('#abrirWsp').onclick = () => enviar('wsp');
+  $('#enviarMail').onclick = () => enviar('mail');
 }
 
 // PDF de la OC como archivo (para adjuntar)
