@@ -260,6 +260,7 @@ async function listar() {
 }
 // Las OC ya recepcionadas no se muestran en la lista: se asume que ya llegaron (siguen en la base y cuentan para evitar duplicados)
 const visibleEnLista = (o) => !o.recepcionada || !!S.verOcultas;
+const LIMITE_SIN_ENVIAR_DIAS = 3; // autorizada y sin enviar más de estos días: se destaca en rojo
 function filtradas() {
   const q = S.buscar.trim().toLowerCase();
   return S.ocs.filter(visibleEnLista).filter(o => (S.filtro === 'TODAS' || o.estado === S.filtro)
@@ -304,7 +305,7 @@ function pintarLista() {
       <div class="kpi"><div class="n" style="color:#2a9d55">${autSemana}</div><div class="t">Autorizadas esta semana</div></div>
       <div class="kpi"><div class="n">${sinConfirmar}</div><div class="t">Enviadas sin confirmar</div></div>
     </div>` : ''}
-    ${V.filter(o => o.estado === 'AUTORIZADA').length ? `<div class="aviso"><b>${V.filter(o => o.estado === 'AUTORIZADA').length}</b> OC autorizadas todavía sin enviar al proveedor.</div>` : ''}
+    ${V.filter(o => o.estado === 'AUTORIZADA').length ? `<div class="aviso"><b>${V.filter(o => o.estado === 'AUTORIZADA').length}</b> OC autorizadas todavía sin enviar al proveedor${V.filter(o => o.estado === 'AUTORIZADA' && o.autorizada_en && Date.now() - new Date(o.autorizada_en) > LIMITE_SIN_ENVIAR_DIAS * 864e5).length ? `, <b style="color:#b91c1c">${V.filter(o => o.estado === 'AUTORIZADA' && o.autorizada_en && Date.now() - new Date(o.autorizada_en) > LIMITE_SIN_ENVIAR_DIAS * 864e5).length}</b> hace más de ${LIMITE_SIN_ENVIAR_DIAS} días` : ''}.</div>` : ''}
     <div class="barra">
       <input id="buscar" placeholder="Buscar proveedor o N° de OC…" style="width:240px" value="${esc(S.buscar)}">
       ${esEncargado() ? '' : `<select id="sucSel"><option value="">Todos los locales</option>${S.sucursales.map(s => `<option value="${s.id}" ${String(s.id) === S.sucFiltro ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>`}
