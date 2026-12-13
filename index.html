@@ -151,19 +151,27 @@ const pill = (e) => `<span class="pill ${e}">${ESTADOS[e] || e}</span>`;
 const pillsOC = (o) => pill(o.estado) + (o.recepcionada ? ' <span class="pill RECEP">Recepcionada</span>' : '') + (o.crux_pendiente ? ' <span class="pill" style="background:#b91c1c">Cambiar en Crux</span>' : '');
 
 // ---------- Supabase (API REST + autenticación) ----------
+const SIN_CONEXION = 'No hay conexión con el servidor. Revisa tu internet e intenta de nuevo.';
+async function pedir(url, init) {
+  try { return await fetch(url, init); }
+  catch (e) { throw new Error(SIN_CONEXION); } // fetch solo falla sin red o si el servidor no responde
+}
 async function api(path, opts = {}) {
   const h = { apikey: CONFIG.key, 'Content-Type': 'application/json', Authorization: 'Bearer ' + (S.token || CONFIG.key) };
   if (opts.prefer) h.Prefer = opts.prefer;
-  const r = await fetch(CONFIG.url + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const r = await pedir(CONFIG.url + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined });
   const txt = await r.text();
+  if (r.status === 401 || r.status === 403) throw new Error('Tu sesión venció o no tienes permiso. Vuelve a entrar.');
   if (!r.ok) { let m = ''; try { m = JSON.parse(txt).message; } catch {} throw new Error(m || ('Error ' + r.status)); }
   return txt ? JSON.parse(txt) : null;
 }
 async function entrar(correo, clave) {
-  const r = await fetch(CONFIG.url + '/auth/v1/token?grant_type=password', { method: 'POST',
+  if (!correo || !clave) throw new Error('Escribe tu correo y tu clave.');
+  const r = await pedir(CONFIG.url + '/auth/v1/token?grant_type=password', { method: 'POST',
     headers: { apikey: CONFIG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: correo, password: clave }) });
-  const j = await r.json();
-  if (!r.ok) throw new Error('Correo o clave incorrectos');
+  if (r.status === 429) throw new Error('Hay demasiados intentos. Espera unos minutos y vuelve a intentar.');
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('Correo o clave incorrectos. Revísalos; si olvidaste la clave, pide al administrador una nueva.');
   S.token = j.access_token; sessionStorage.setItem('oc_token', j.access_token);
   return j;
 }
@@ -502,10 +510,8 @@ function ventanaEnviar() {
   const total = S.lineas.reduce((a, l) => a + Number(l.total), 0);
   const texto = `Hola, les enviamos la orden de compra N° ${S.oc.numero_oc} por ${clp(total)} (IVA incluido), entrega ${fch(S.oc.fecha)}. Por favor confirmar recepción. Gracias, Duck Market.`;
   modal(`<h3>Enviar OC ${S.oc.numero_oc} por WhatsApp</h3>
-    <div class="opc"><b>Enviar el PDF por WhatsApp</b><span class="tag">versión 1</span>
+    <div class="opc"><b>Enviar el PDF por WhatsApp</b>
       <p>Crea el PDF de la OC y lo adjunta: en el teléfono o en Mac se abre la hoja para compartir; elige WhatsApp y el proveedor. Si el equipo no tiene esa hoja, descarga el PDF y abre WhatsApp con el texto para que lo arrastres.</p></div>
-    <div class="opc" style="opacity:.6"><b>A · Enlace temporal al PDF</b><span class="tag">más adelante</span><p>Enlace que vence en 7 días.</p></div>
-    <div class="opc" style="opacity:.6"><b>C · API de WhatsApp Business (Meta)</b><span class="tag">más adelante</span><p>Adjunto automático. Requiere cuenta Meta verificada y costo por conversación.</p></div>
     <label class="l">Número del proveedor (con código de país)</label><input id="telProv" class="w100" placeholder="+56 9 …">
     <label class="l">Correo del proveedor</label><input id="mailProv" class="w100" type="email" placeholder="proveedor@correo.cl">
     <div class="mini" style="margin-top:6px">Por correo también se adjunta el PDF: en Mac o teléfono eliges Correo en la hoja para compartir.</div>
