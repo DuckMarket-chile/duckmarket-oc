@@ -527,12 +527,13 @@ function pantallaSubir() {
       <h2>Subir OC del día</h2>
       <div class="card">
         <div class="drop" id="zonaDrop">Arrastra aquí el PDF de la OC de Crux<br>o toma una foto con el celular<br>
-          <label class="btn p" style="margin-top:10px;cursor:pointer">Elegir archivo<input type="file" id="archivo" accept="application/pdf,image/*" style="display:none"></label></div>
+          <div style="position:relative;display:inline-block;margin-top:10px"><button type="button" class="p" id="btnElegir">Elegir archivo</button>
+          <input type="file" id="archivo" accept="application/pdf,image/*" style="position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;cursor:pointer"></div></div>
         <div class="mini" style="margin-top:8px">Después de subir, revisa los datos antes de guardar. Los campos dudosos salen en amarillo.</div>
         <div id="msgSubir"></div>
         <div style="margin-top:12px"><button id="digitar">Digitar sin archivo</button></div>
       </div>`;
-    $('#archivo').onchange = (e) => leerArchivo(e.target.files[0]);
+    $('#archivo').onchange = (e) => { if (e.target.files[0]) leerArchivo(e.target.files[0]); e.target.value = ''; };
     const zona = $('#zonaDrop');
     zona.ondragover = (e) => { e.preventDefault(); zona.style.borderColor = '#1d3557'; };
     zona.ondragleave = () => { zona.style.borderColor = ''; };
