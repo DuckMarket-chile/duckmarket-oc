@@ -825,6 +825,13 @@ async function guardarSubida(estado) {
   try { await cargarOCs(); } catch (e) { $('#msg').innerHTML = `<div class="error">No se pudo revisar el registro: ${esc(e.message)}</div>`; return; }
   const dup = ocYaRegistrada(cab.numero_oc, cab.sucursal_id, cab.proveedor_rut);
   if (dup) { $('#msg').innerHTML = `<div class="error"><b>OC repetida.</b> ${esc(txtDuplicada(dup))}</div>`; return; }
+  // Control 2: mismo N° y mismo proveedor en otro local (la numeración es por local: revisar antes de guardar)
+  const otroLocal = S.ocs.find(o => Number(o.numero_oc) === cab.numero_oc && o.proveedor_rut === cab.proveedor_rut && Number(o.sucursal_id) !== cab.sucursal_id);
+  if (otroLocal) { $('#msg').innerHTML = `<div class="error"><b>Revisa el local.</b> Ya existe la OC ${cab.numero_oc} de ${esc(otroLocal.proveedor_nombre || cab.proveedor_rut)} en ${esc(sucDe(otroLocal.sucursal_id).nombre || 'otro local')}. Si es otra OC, corrige el N° o el local antes de guardar.</div>`; return; }
+  // Control 1: el total de las líneas debe coincidir con el total impreso en el PDF
+  if (d.totalPdf && Math.abs(total - d.totalPdf) > 1) {
+    $('#msg').innerHTML = `<div class="error"><b>No se guarda: el total no cuadra.</b> Las líneas suman <b>${clp(total)}</b> y el PDF dice <b>${clp(d.totalPdf)}</b>. Revisa cantidades y precios (coma = miles, punto = decimal).</div>`; return;
+  }
   try {
     // cabecera, lineas e historial se guardan en una sola operacion en la base: si algo falla, no queda nada a medias
     const ocId = await api('/rest/v1/rpc/guardar_oc_subida', { method: 'POST', body: { p_cab: cab, p_lineas: d.lineas.map(l => ({ codigo: l.codigo || '', descripcion: l.descripcion || '', cantidad: Number(l.cantidad), precio_unitario: Number(l.precio_unitario), total: Math.round(Number(l.total)), dudosa: !!l.dudosa })) } });
@@ -858,6 +865,9 @@ async function leerArchivo(f) {
       const prov = ((texto.match(/\d{1,2}\.\d{3}\.\d{3}-[\dKk]\s+(.+?)\s+\d{2}-\d{2}-\d{4}/) || [])[1] || '')
         .replace(/\s*FECHA\s*:?.*$/i, '').replace(/\s*PROVEEDOR\s*:?\s*/i, ' ').trim();
       const fm = texto.match(/(\d{2})-(\d{2})-(\d{4})/);
+      // Total impreso en el PDF (formato chileno: 86.211 = $86.211)
+      const tpm = texto.match(/TOTAL ORDEN COMPRA:?\s*([\d.,]+)/i);
+      const totalPdf = tpm ? Number(tpm[1].replace(/\./g, '').replace(/,/g, '')) || null : null;
       const fechaISO = fm ? `${fm[3]}-${fm[2]}-${fm[1]}` : '';
       const pat = /^\s*(\d+)\s+(\S+\s+)?(.+?)\s+([\d,]+(?:\.\d+)?)\s+([\d,]+\.\d{2})\s+([\d.]+)\s*$/;
       const lin = [];
@@ -873,7 +883,7 @@ async function leerArchivo(f) {
       const upSinTilde = sinTilde(texto);
       const suc = S.sucursales.find(s => upSinTilde.includes(sinTilde(s.nombre))) || (up.includes('AV ANDES') ? S.sucursales.find(s => s.codigo === 'ANDES') : null);
       const dudosas = lin.filter(l => l.dudosa).length;
-      S.subida = { origen: 'SUBIDA_PDF', visor: { tipo: 'pdf', url },
+      S.subida = { origen: 'SUBIDA_PDF', visor: { tipo: 'pdf', url }, totalPdf,
         sucursal_id: suc ? suc.id : (esEncargado() ? S.perfil.sucursal_id : ''), numero, fecha: fechaISO, rut, proveedor: prov,
         lineas: lin.length ? lin : [{ codigo: '', descripcion: '', cantidad: 1, precio_unitario: 0, total: 0, dudosa: true }],
         nota: `Datos leídos del PDF: ${lin.length} líneas${dudosas ? `, ${dudosas} dudosas (amarillo)` : ''}. Revisa antes de guardar.` };
