@@ -455,6 +455,9 @@ function resumenCambios() {
 
 async function guardarCambios() {
   const total = S.lineas.reduce((a, l) => a + Number(l.total), 0);
+  // Si el total cambia, se pide confirmación con la diferencia (el total del PDF no queda guardado en la base)
+  const totalAntes = Number(S.oc.total);
+  if (Math.round(total) !== Math.round(totalAntes) && !confirm(`El total de la OC cambia de ${clp(totalAntes)} a ${clp(total)} (diferencia ${clp(total - totalAntes)}).\n\n¿Guardar igual?`)) return;
   const cambios = resumenCambios();
   const avisar = esGerencia() && cambios !== '';
   try {
