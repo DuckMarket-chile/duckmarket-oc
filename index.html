@@ -144,6 +144,10 @@ const S = { token: null, uid: null, perfil: null, sucursales: [], ocs: [], nombr
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = (n) => Math.round(Number(n) || 0).toLocaleString('es-CL');
+// Números de las OC: la coma es separador de miles y el punto es decimal (como en los PDF de los proveedores).
+function numeroDigitado(s) {
+  return Number(String(s == null ? '' : s).replace(/,/g, '').replace(/\s/g, '')) || 0;
+}
 const clp = (n) => '$ ' + num(n);
 const fch = (f) => f ? String(f).split('-').reverse().join('-') : '';
 const ESTADOS = { POR_AUTORIZAR: 'Por autorizar', AUTORIZADA: 'Autorizada', RECHAZADA: 'Rechazada', ENVIADA: 'Enviada', ANULADA: 'Anulada', BORRADOR: 'Borrador' };
@@ -397,7 +401,7 @@ function pintarDetalle() {
   if ($('#crucesHecho')) $('#crucesHecho').onclick = confirmarCrux;
   document.querySelectorAll('#tl input').forEach(inp => inp.oninput = (e) => {
     const i = +e.target.dataset.i, c = e.target.dataset.c;
-    S.lineas[i][c] = c === 'descripcion' ? e.target.value : Number(String(e.target.value).replace(/\./g, '').replace(',', '.'));
+    S.lineas[i][c] = c === 'descripcion' ? e.target.value : numeroDigitado(e.target.value);
     S.lineas[i].total = Math.round(Number(S.lineas[i].cantidad) * Number(S.lineas[i].precio_unitario));
     $('#t' + i).textContent = num(S.lineas[i].total);
     $('#tot').textContent = clp(S.lineas.reduce((a, l) => a + Number(l.total), 0));
@@ -804,8 +808,8 @@ function leerFormulario() {
   document.querySelectorAll('#nl input').forEach(inp => { (filas[+inp.dataset.i] = filas[+inp.dataset.i] || {})[inp.dataset.c] = inp.value; });
   d.lineas = Object.keys(filas).sort((a, b) => a - b).map(k => {
     const f = filas[k];
-    const cant = Number(String(f.cantidad).replace(',', '.')) || 0;
-    const unit = Number(String(f.precio_unitario).replace(/\./g, '').replace(',', '.')) || 0;
+    const cant = numeroDigitado(f.cantidad);
+    const unit = numeroDigitado(f.precio_unitario);
     return { codigo: f.codigo || '', descripcion: f.descripcion || '', cantidad: cant, precio_unitario: unit, total: Math.round(cant * unit), dudosa: false };
   });
 }
