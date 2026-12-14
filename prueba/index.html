@@ -118,7 +118,6 @@
     @page { size:Letter; margin:12mm 14mm; }
   }
 </style>
-
 <script>
 /* ENTORNO DE PRUEBA: datos ficticios en memoria. No se conecta a Supabase; al recargar, todo vuelve a los datos de ejemplo. */
 (function () {
@@ -217,7 +216,7 @@
 const CONFIG = { url: 'https://lpvoupbvhykevbwtqzca.supabase.co', key: 'sb_publishable_A27y9xm0qnUJPL1024DFlw_BoJrzm-b' };
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-const S = { token: null, uid: null, perfil: null, sucursales: [], ocs: [], nombres: {}, filtro: 'POR_AUTORIZAR', sucFiltro: '', buscar: '',
+const S = { token: null, uid: null, perfil: null, sucursales: [], ocs: [], nombres: {}, filtro: 'POR_AUTORIZAR', sucFiltro: '', buscar: '', desde: '', hasta: '',
             oc: null, lineas: [], lineasOrig: [], historial: [], nav: 'ocs', subida: null };
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -350,6 +349,7 @@ function filtradas() {
   const q = S.buscar.trim().toLowerCase();
   return S.ocs.filter(visibleEnLista).filter(o => (S.filtro === 'TODAS' || (S.filtro === 'CRUX' ? !!o.crux_pendiente : o.estado === S.filtro))
     && (!S.sucFiltro || String(o.sucursal_id) === S.sucFiltro)
+    && (!S.desde || String(o.fecha) >= S.desde) && (!S.hasta || String(o.fecha) <= S.hasta)
     && (!q || String(o.numero_oc).includes(q) || (o.proveedor_nombre || '').toLowerCase().includes(q) || (o.proveedor_rut || '').includes(q)))
     // por autorizar: la más antigua primero
     .sort((a, b) => S.filtro === 'POR_AUTORIZAR' ? String(a.fecha).localeCompare(String(b.fecha)) : 0);
@@ -377,6 +377,24 @@ function pintarResultados() {
   $('#resultados').innerHTML = htmlResultados(ocs);
   document.querySelectorAll('#resultados [data-id]').forEach(el => el.onclick = () => abrirOC(+el.dataset.id));
 }
+// fecha de hoy en Chile-local, formato AAAA-MM-DD (como viene de la base)
+function hoyLocal() { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+// Resumen por local de lo que está por autorizar (solo gerencia): cuántas, cuántas son de hoy, monto y la más antigua
+function resumenDia(V) {
+  const pend = V.filter(o => o.estado === 'POR_AUTORIZAR');
+  if (!pend.length) return '';
+  const hoy = hoyLocal();
+  const filas = S.sucursales.map(s => {
+    const d = pend.filter(o => o.sucursal_id === s.id);
+    if (!d.length) return '';
+    const vieja = d.reduce((m, o) => (String(o.fecha) < m ? String(o.fecha) : m), '9999-99-99');
+    const monto = d.reduce((a, o) => a + Number(o.total), 0);
+    return `<tr><td>${esc(s.nombre)}</td><td class="num">${d.length}</td><td class="num">${d.filter(o => String(o.fecha) === hoy).length}</td><td class="num">${clp(monto)}</td><td>${fch(vieja)} · ${diasEspera({ fecha: vieja })} d</td></tr>`;
+  }).join('');
+  return `<div class="card" style="padding:0;overflow-x:auto;margin-bottom:12px"><table>
+    <thead><tr><th>Resumen por local</th><th class="num">Por autorizar</th><th class="num">De hoy</th><th class="num">Monto</th><th>La más antigua</th></tr></thead>
+    <tbody>${filas}</tbody></table></div>`;
+}
 function pintarLista() {
   const V = S.ocs.filter(visibleEnLista);
   const nRecep = S.ocs.filter(o => o.recepcionada).length; // total de recepcionadas (ocultas o no)
@@ -397,9 +415,13 @@ function pintarLista() {
       <div class="kpi"><div class="n">${sinConfirmar}</div><div class="t">Enviadas sin confirmar</div></div>
     </div>` : ''}
     ${V.filter(o => o.estado === 'AUTORIZADA').length ? `<div class="aviso"><b>${V.filter(o => o.estado === 'AUTORIZADA').length}</b> OC autorizadas todavía sin enviar al proveedor${V.filter(o => o.estado === 'AUTORIZADA' && o.autorizada_en && Date.now() - new Date(o.autorizada_en) > LIMITE_SIN_ENVIAR_DIAS * 864e5).length ? `, <b style="color:#b91c1c">${V.filter(o => o.estado === 'AUTORIZADA' && o.autorizada_en && Date.now() - new Date(o.autorizada_en) > LIMITE_SIN_ENVIAR_DIAS * 864e5).length}</b> hace más de ${LIMITE_SIN_ENVIAR_DIAS} días` : ''}.</div>` : ''}
+    ${esGerencia() ? resumenDia(V) : ''}
     <div class="barra">
       <input id="buscar" placeholder="Buscar proveedor o N° de OC…" style="width:240px" value="${esc(S.buscar)}">
       ${esEncargado() ? '' : `<select id="sucSel"><option value="">Todos los locales</option>${S.sucursales.map(s => `<option value="${s.id}" ${String(s.id) === S.sucFiltro ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>`}
+      <label class="mini" style="display:flex;align-items:center;gap:4px">Desde <input type="date" id="fDesde" value="${S.desde}"></label>
+      <label class="mini" style="display:flex;align-items:center;gap:4px">Hasta <input type="date" id="fHasta" value="${S.hasta}"></label>
+      ${S.desde || S.hasta ? '<button id="fLimpia">Quitar fechas</button>' : ''}
       ${chips.map(([k, t]) => `<span class="chip ${S.filtro === k ? 'on' : ''}" data-est="${k}">${t}${k !== 'TODAS' ? ' (' + cuenta(k) + ')' : ''}</span>`).join('')}
       ${esGerencia() ? '<button id="exportar" style="margin-left:auto">Exportar lista (CSV)</button>' : ''}
       ${puedeSubir() ? '<button class="p" id="btnSubir" style="margin-left:8px">+ Subir OC del día</button>' : ''}
@@ -412,6 +434,9 @@ function pintarLista() {
   pintarResultados();
   $('#buscar').oninput = (e) => { S.buscar = e.target.value; pintarResultados(); };
   if ($('#sucSel')) $('#sucSel').onchange = (e) => { S.sucFiltro = e.target.value; pintarLista(); };
+  $('#fDesde').onchange = (e) => { S.desde = e.target.value; pintarLista(); };
+  $('#fHasta').onchange = (e) => { S.hasta = e.target.value; pintarLista(); };
+  if ($('#fLimpia')) $('#fLimpia').onclick = () => { S.desde = ''; S.hasta = ''; pintarLista(); };
   if ($('#btnSubir')) $('#btnSubir').onclick = () => ir('subir');
   if ($('#exportar')) $('#exportar').onclick = exportarCSV;
 }
