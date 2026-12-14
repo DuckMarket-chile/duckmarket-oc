@@ -772,13 +772,15 @@ function revisionSubida(d) {
       <div class="card">
         <h4>Datos de la OC</h4>
         <div class="campos">
-          <div><label class="l">Local</label><select id="suc" class="w100" ${esEncargado() ? 'disabled' : ''}>${S.sucursales.map(s => `<option value="${s.id}" ${String(s.id) === String(d.sucursal_id) ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select></div>
+          <div><label class="l">Local</label><select id="suc" class="w100" ${esEncargado() ? 'disabled' : ''}>${S.sucursales.map(s => `<option value="${s.id}" ${String(s.id) === String(d.sucursal_id) ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>
+            ${esPdf ? (d.sucDetectada ? `<div class="mini">Detectado del PDF: ${esc(sucDe(d.sucursal_id).nombre || '')}. Cámbialo si no corresponde.</div>` : '<div class="error" style="margin-top:4px">No se pudo detectar el local en el PDF. Elígelo antes de guardar.</div>') : ''}</div>
           <div><label class="l">N° de OC</label><input id="num" class="w100" value="${esc(d.numero)}"></div>
           <div><label class="l">Fecha (AAAA-MM-DD)</label><input id="fec" class="w100" value="${esc(d.fecha)}"></div>
           <div><label class="l">RUT proveedor</label><input id="rut" class="w100" value="${esc(d.rut)}"></div>
           <div><label class="l">Nombre en la OC</label><input id="prov" class="w100" value="${esc(d.proveedor)}"></div>
         </div>
         <h4 style="margin-top:12px">Productos</h4>
+        <div class="mini">Números: la coma es miles y el punto es decimal (ej. 1,984.47 o 812.18).</div>
         <div style="overflow-x:auto"><table>
           <thead><tr><th>Código</th><th>Producto</th><th class="num">Cant.</th><th class="num">Precio unit.</th></tr></thead>
           <tbody id="nl">${d.lineas.map((l, i) => `<tr>
@@ -883,7 +885,7 @@ async function leerArchivo(f) {
       const upSinTilde = sinTilde(texto);
       const suc = S.sucursales.find(s => upSinTilde.includes(sinTilde(s.nombre))) || (up.includes('AV ANDES') ? S.sucursales.find(s => s.codigo === 'ANDES') : null);
       const dudosas = lin.filter(l => l.dudosa).length;
-      S.subida = { origen: 'SUBIDA_PDF', visor: { tipo: 'pdf', url }, totalPdf,
+      S.subida = { origen: 'SUBIDA_PDF', visor: { tipo: 'pdf', url }, totalPdf, sucDetectada: !!suc,
         sucursal_id: suc ? suc.id : (esEncargado() ? S.perfil.sucursal_id : ''), numero, fecha: fechaISO, rut, proveedor: prov,
         lineas: lin.length ? lin : [{ codigo: '', descripcion: '', cantidad: 1, precio_unitario: 0, total: 0, dudosa: true }],
         nota: `Datos leídos del PDF: ${lin.length} líneas${dudosas ? `, ${dudosas} dudosas (amarillo)` : ''}. Revisa antes de guardar.` };
