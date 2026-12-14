@@ -269,18 +269,23 @@ const visibleEnLista = (o) => !o.recepcionada || !!S.verOcultas;
 const LIMITE_SIN_ENVIAR_DIAS = 3; // autorizada y sin enviar más de estos días: se destaca en rojo
 function filtradas() {
   const q = S.buscar.trim().toLowerCase();
-  return S.ocs.filter(visibleEnLista).filter(o => (S.filtro === 'TODAS' || o.estado === S.filtro)
+  return S.ocs.filter(visibleEnLista).filter(o => (S.filtro === 'TODAS' || (S.filtro === 'CRUX' ? !!o.crux_pendiente : o.estado === S.filtro))
     && (!S.sucFiltro || String(o.sucursal_id) === S.sucFiltro)
-    && (!q || String(o.numero_oc).includes(q) || (o.proveedor_nombre || '').toLowerCase().includes(q) || (o.proveedor_rut || '').includes(q)));
+    && (!q || String(o.numero_oc).includes(q) || (o.proveedor_nombre || '').toLowerCase().includes(q) || (o.proveedor_rut || '').includes(q)))
+    // por autorizar: la más antigua primero
+    .sort((a, b) => S.filtro === 'POR_AUTORIZAR' ? String(a.creada_en || a.fecha).localeCompare(String(b.creada_en || b.fecha)) : 0);
 }
+// días que lleva una OC por autorizar (desde que se creó)
+const diasEspera = (o) => Math.floor((Date.now() - new Date(o.creada_en || o.fecha)) / 864e5);
 // la lista se redibuja sola al buscar: no se toca el campo de busqueda (si no, se pierde el foco al escribir)
 function htmlResultados(ocs) {
   return `${ocs.length ? `
     <div class="tabla"><div class="card" style="padding:0;overflow-x:auto"><table>
-      <thead><tr><th>N° OC</th><th>Local</th><th>Fecha</th><th>Proveedor</th><th class="num">Total</th><th>Creada por</th><th>Origen</th><th>Estado</th></tr></thead>
+      <thead><tr><th>N° OC</th><th>Local</th><th>Fecha</th><th>Proveedor</th><th class="num">Total</th><th>Creada por</th><th>Origen</th><th>Estado</th><th class="num">Espera</th></tr></thead>
       <tbody>${ocs.map(o => `<tr class="fila-oc" data-id="${o.id}"><td><b>${o.numero_oc}</b></td><td>${esc((sucDe(o.sucursal_id).nombre || ""))}</td><td>${fch(o.fecha)}</td>
         <td>${esc(o.proveedor_nombre || o.proveedor_rut)}</td><td class="num">${num(o.total)}</td><td>${esc(S.nombres[o.creada_por] || '—')}</td>
-        <td>${esc(o.origen.replace(/_/g, ' ').toLowerCase())}</td><td>${pillsOC(o)}</td></tr>`).join('')}</tbody></table></div></div>
+        <td>${esc(o.origen.replace(/_/g, ' ').toLowerCase())}</td><td>${pillsOC(o)}</td>
+        <td class="num">${o.estado === 'POR_AUTORIZAR' ? `<span style="color:${diasEspera(o) > LIMITE_SIN_ENVIAR_DIAS ? '#b91c1c' : 'inherit'};font-weight:${diasEspera(o) > LIMITE_SIN_ENVIAR_DIAS ? '700' : '400'}">${diasEspera(o)} d</span>` : ''}</td></tr>`).join('')}</tbody></table></div></div>
     <div class="tarjetas">${ocs.map(o => `<div class="tarjeta" data-id="${o.id}">
       <div class="l1"><span>OC ${o.numero_oc}</span><span>${pillsOC(o)}</span></div>
       <div class="l2">${esc(o.proveedor_nombre || o.proveedor_rut)} · ${esc((sucDe(o.sucursal_id).nombre || ""))}</div>
@@ -295,14 +300,14 @@ function pintarResultados() {
 function pintarLista() {
   const V = S.ocs.filter(visibleEnLista);
   const nRecep = S.ocs.filter(o => o.recepcionada).length; // total de recepcionadas (ocultas o no)
-  const cuenta = (e) => V.filter(o => o.estado === e).length;
+  const cuenta = (e) => e === 'CRUX' ? V.filter(o => o.crux_pendiente).length : V.filter(o => o.estado === e).length;
   const monto = V.filter(o => o.estado === 'POR_AUTORIZAR').reduce((a, o) => a + Number(o.total), 0);
   const semana = Date.now() - 7 * 864e5;
   const autSemana = V.filter(o => o.estado === 'AUTORIZADA' && o.autorizada_en && new Date(o.autorizada_en) > semana).length;
   const sinConfirmar = V.filter(o => o.estado === 'ENVIADA' && !o.enviada_en).length;
   const ocs = filtradas();
   const ultimo = S.ocs.reduce((m, o) => (o.creada_en && o.creada_en > m ? o.creada_en : m), '');
-  const chips = [['POR_AUTORIZAR', 'Por autorizar'], ['AUTORIZADA', 'Autorizadas'], ['RECHAZADA', 'Rechazadas'], ['ENVIADA', 'Enviadas'], ['TODAS', 'Todas']];
+  const chips = [['POR_AUTORIZAR', 'Por autorizar'], ['AUTORIZADA', 'Autorizadas'], ['RECHAZADA', 'Rechazadas'], ['ENVIADA', 'Enviadas'], ['CRUX', 'Cambiar en Crux'], ['TODAS', 'Todas']];
   $('#app').innerHTML = `
     <h2>Órdenes de compra</h2>
     ${esGerencia() ? `<div class="kpis">
@@ -316,7 +321,8 @@ function pintarLista() {
       <input id="buscar" placeholder="Buscar proveedor o N° de OC…" style="width:240px" value="${esc(S.buscar)}">
       ${esEncargado() ? '' : `<select id="sucSel"><option value="">Todos los locales</option>${S.sucursales.map(s => `<option value="${s.id}" ${String(s.id) === S.sucFiltro ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>`}
       ${chips.map(([k, t]) => `<span class="chip ${S.filtro === k ? 'on' : ''}" data-est="${k}">${t}${k !== 'TODAS' ? ' (' + cuenta(k) + ')' : ''}</span>`).join('')}
-      ${puedeSubir() ? '<button class="p" id="btnSubir" style="margin-left:auto">+ Subir OC del día</button>' : ''}
+      ${esGerencia() ? '<button id="exportar" style="margin-left:auto">Exportar lista (CSV)</button>' : ''}
+      ${puedeSubir() ? '<button class="p" id="btnSubir" style="margin-left:8px">+ Subir OC del día</button>' : ''}
     </div>
     <div id="resultados"></div>
     <div class="mini">Datos: ${ultimo ? 'última OC cargada el ' + new Date(ultimo).toLocaleString('es-CL') : 'sin OC cargadas'}. Las OC llegan del respaldo de Crux y de lo que suben los encargados.
@@ -327,6 +333,20 @@ function pintarLista() {
   $('#buscar').oninput = (e) => { S.buscar = e.target.value; pintarResultados(); };
   if ($('#sucSel')) $('#sucSel').onchange = (e) => { S.sucFiltro = e.target.value; pintarLista(); };
   if ($('#btnSubir')) $('#btnSubir').onclick = () => ir('subir');
+  if ($('#exportar')) $('#exportar').onclick = exportarCSV;
+}
+
+// Exporta la lista que se ve (con su filtro): Excel en español (; y UTF-8 con BOM)
+function exportarCSV() {
+  const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const cab = ['N° OC', 'Local', 'Fecha', 'Proveedor', 'RUT', 'Total', 'Estado', 'Origen', 'Días por autorizar', 'Cambiar en Crux'];
+  const filas = filtradas().map(o => [o.numero_oc, sucNombre(o.sucursal_id), fch(o.fecha), o.proveedor_nombre || '', o.proveedor_rut || '',
+    Math.round(Number(o.total)), o.estado, o.origen, o.estado === 'POR_AUTORIZAR' ? diasEspera(o) : '', o.crux_pendiente ? 'Sí' : ''].map(q).join(';'));
+  const csv = '\ufeff' + [cab.map(q).join(';'), ...filas].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `OC_${S.filtro}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
 }
 
 // ---------- detalle ----------
@@ -443,12 +463,17 @@ async function guardarCambios() {
       oc_id: S.oc.id, linea: i + 1, codigo: l.codigo, codigo_barra: l.codigo_barra, descripcion: l.descripcion,
       cantidad: Number(l.cantidad), precio_unitario: Number(l.precio_unitario), total: Math.round(Number(l.total)), dudosa: false })) });
     const cuerpo = { total };
+    // una OC ya autorizada que cambia vuelve a por autorizar (y se borra la autorización anterior)
+    const vuelve = S.oc.estado === 'AUTORIZADA' && cambios !== '';
+    if (vuelve) Object.assign(cuerpo, { estado: 'POR_AUTORIZAR', autorizada_por: null, autorizada_en: null });
     if (avisar) { cuerpo.crux_pendiente = true; cuerpo.crux_detalle = cambios; }
     await api(`/rest/v1/oc_cabecera?id=eq.${S.oc.id}`, { method: 'PATCH', prefer: 'return=minimal', body: cuerpo });
-    await api('/rest/v1/oc_historial', { method: 'POST', prefer: 'return=minimal', body: { oc_id: S.oc.id, quien: S.uid, accion: 'EDITADA', detalle: { total, cambios } } });
+    await api('/rest/v1/oc_historial', { method: 'POST', prefer: 'return=minimal', body: { oc_id: S.oc.id, quien: S.uid, accion: 'EDITADA', detalle: { total, cambios, ...(vuelve ? { vuelve_a_por_autorizar: true } : {}) } } });
     Object.assign(S.oc, cuerpo);
     await abrirOC(S.oc.id);
-    $('#msg').innerHTML = avisar
+    $('#msg').innerHTML = vuelve
+      ? '<div class="aviso">Cambios guardados. La OC estaba autorizada: vuelve a <b>por autorizar</b> y hay que autorizarla de nuevo.</div>'
+      : avisar
       ? '<div class="aviso">Cambios guardados. Se avisó al encargado de este local para que cambie la OC en Crux.</div>'
       : '<div class="card mini">Cambios guardados.</div>';
   } catch (e) { $('#msg').innerHTML = `<div class="error">No se guardó: ${esc(e.message)}</div>`; }
