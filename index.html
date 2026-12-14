@@ -167,9 +167,37 @@ async function api(path, opts = {}) {
   if (opts.prefer) h.Prefer = opts.prefer;
   const r = await pedir(CONFIG.url + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined });
   const txt = await r.text();
+  if (r.status === 401 && !opts.retry) {
+    try { await renovar(); } catch (e) { cerrarSesion(e.message); throw e; }
+    return api(path, { ...opts, retry: true });
+  }
   if (r.status === 401 || r.status === 403) throw new Error('Tu sesión venció o no tienes permiso. Vuelve a entrar.');
   if (!r.ok) { let m = ''; try { m = JSON.parse(txt).message; } catch {} throw new Error(m || ('Error ' + r.status)); }
   return txt ? JSON.parse(txt) : null;
+}
+// Sesión: se guarda en este navegador y se cierra 8 horas después de entrar (la hora de entrada no cambia al renovar)
+const SESION_HORAS = 8;
+const MSG_VENCIDA = 'La sesión se cerró tras 8 horas. Vuelve a entrar.';
+function guardarSesion(j, entrada) {
+  localStorage.setItem('oc_sesion', JSON.stringify({ token: j.access_token, refresh: j.refresh_token, entrada: entrada || Date.now() }));
+}
+function leerSesion() { try { return JSON.parse(localStorage.getItem('oc_sesion')) || null; } catch { return null; } }
+function sesionVencida(s) { return !s || !s.entrada || Date.now() - s.entrada > SESION_HORAS * 36e5; }
+// Cierra la sesión y vuelve a la pantalla de entrar
+function cerrarSesion(msg) {
+  S.token = null; localStorage.removeItem('oc_sesion'); sessionStorage.clear();
+  clearInterval(S.vigilia); pantallaLogin(msg);
+}
+// Pide un token nuevo con la renovación guardada (sin pedir la clave), dentro de las 8 horas
+async function renovar() {
+  const s = leerSesion();
+  if (sesionVencida(s) || !s.refresh) throw new Error(MSG_VENCIDA);
+  const r = await pedir(CONFIG.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST',
+    headers: { apikey: CONFIG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(MSG_VENCIDA);
+  guardarSesion(j, s.entrada); S.token = j.access_token;
+  return j;
 }
 async function entrar(correo, clave) {
   if (!correo || !clave) throw new Error('Escribe tu correo y tu clave.');
@@ -178,7 +206,7 @@ async function entrar(correo, clave) {
   if (r.status === 429) throw new Error('Hay demasiados intentos. Espera unos minutos y vuelve a intentar.');
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error('Correo o clave incorrectos. Revísalos; si olvidaste la clave, pide al administrador una nueva.');
-  S.token = j.access_token; sessionStorage.setItem('oc_token', j.access_token);
+  S.token = j.access_token; guardarSesion(j);
   return j;
 }
 function uidDelToken(tok) { try { return JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch { return null; } }
@@ -203,7 +231,7 @@ const puedeEditar = (o) => ['BORRADOR', 'POR_AUTORIZAR'].includes(o.estado) && (
 function pintarCabecera() {
   $('#usr').innerHTML = `${esc(S.perfil.nombre)}<br><small>${esc(S.perfil.rol)}${S.perfil.sucursal_id ? ' · ' + esc(sucNombre(S.perfil.sucursal_id)) : ' · todos los locales'}</small>`;
   $('#salir').style.display = 'inline-block';
-  $('#salir').onclick = () => { sessionStorage.clear(); location.reload(); };
+  $('#salir').onclick = () => { localStorage.removeItem('oc_sesion'); sessionStorage.clear(); location.reload(); };
   const items = [['ocs', 'Órdenes de compra']];
   if (puedeSubir()) items.push(['subir', 'Subir OC']);
   if (esGerencia()) items.push(['bitacora', 'Bitácora']);
@@ -247,8 +275,10 @@ function pantallaLogin(msg = '') {
   $('#clave').onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
 async function iniciarApp() {
+  clearInterval(S.vigilia);
+  S.vigilia = setInterval(() => { if (sesionVencida(leerSesion())) cerrarSesion(MSG_VENCIDA); }, 60000);
   try { await cargarPerfil(); }
-  catch (e) { S.token = null; sessionStorage.clear(); return pantallaLogin(e.message); }
+  catch (e) { return cerrarSesion(e.message); }
   if (esEncargado()) S.sucFiltro = String(S.perfil.sucursal_id);
   S.nav = 'ocs';
   pintarCabecera();
@@ -1041,9 +1071,15 @@ async function pantallaUsuarios(msg = '', ok = false) {
 
 // ---------- arranque ----------
 (async function arrancar() {
-  const tok = sessionStorage.getItem('oc_token');
-  if (tok) { S.token = tok; S.uid = uidDelToken(tok); await iniciarApp(); }
-  else pantallaLogin();
+  const sesion = leerSesion();
+  if (sesion && !sesionVencida(sesion)) {
+    S.token = sesion.token;
+    try { await renovar(); S.uid = uidDelToken(S.token); await iniciarApp(); }
+    catch (e) { cerrarSesion(e.message); }
+  } else {
+    localStorage.removeItem('oc_sesion');
+    pantallaLogin(sesion ? MSG_VENCIDA : '');
+  }
 })();
 </script>
 </body>
