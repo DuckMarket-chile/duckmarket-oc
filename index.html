@@ -776,10 +776,12 @@ function pantallaSubir() {
   revisionSubida(S.subida);
 }
 // una OC ya esta en el registro si tiene el mismo N° en el mismo local, o el mismo N° y RUT en otro local
+// RUT sin puntos, espacios ni guion, en mayúsculas: "77.030.073-8" y "77030073-8" son el mismo
+const rutNorm = (r) => String(r || '').replace(/[.\s-]/g, '').toUpperCase();
 function ocYaRegistrada(numero, sucursalId, rut) {
-  const n = Number(numero), suc = Number(sucursalId), r = String(rut || '').trim();
+  const n = Number(numero), suc = Number(sucursalId), r = rutNorm(rut);
   if (!n) return null;
-  return S.ocs.find(o => Number(o.numero_oc) === n && (o.sucursal_id === suc || (r && o.proveedor_rut === r))) || null;
+  return S.ocs.find(o => Number(o.numero_oc) === n && (o.sucursal_id === suc || (r && rutNorm(o.proveedor_rut) === r))) || null;
 }
 const txtDuplicada = (o) => `La OC N° ${o.numero_oc} de ${(sucDe(o.sucursal_id).nombre || "")} (${o.proveedor_nombre || o.proveedor_rut}) ya está en el registro como "${ESTADOS[o.estado] || o.estado}". No se puede subir otra vez.`;
 function revisionSubida(d) {
@@ -855,7 +857,7 @@ async function guardarSubida(estado) {
   const dup = ocYaRegistrada(cab.numero_oc, cab.sucursal_id, cab.proveedor_rut);
   if (dup) { $('#msg').innerHTML = `<div class="error"><b>OC repetida.</b> ${esc(txtDuplicada(dup))}</div>`; return; }
   // Control 2: mismo N° y mismo proveedor en otro local (la numeración es por local: revisar antes de guardar)
-  const otroLocal = S.ocs.find(o => Number(o.numero_oc) === cab.numero_oc && o.proveedor_rut === cab.proveedor_rut && Number(o.sucursal_id) !== cab.sucursal_id);
+  const otroLocal = S.ocs.find(o => Number(o.numero_oc) === cab.numero_oc && rutNorm(o.proveedor_rut) === rutNorm(cab.proveedor_rut) && Number(o.sucursal_id) !== cab.sucursal_id);
   if (otroLocal) { $('#msg').innerHTML = `<div class="error"><b>Revisa el local.</b> Ya existe la OC ${cab.numero_oc} de ${esc(otroLocal.proveedor_nombre || cab.proveedor_rut)} en ${esc(sucDe(otroLocal.sucursal_id).nombre || 'otro local')}. Si es otra OC, corrige el N° o el local antes de guardar.</div>`; return; }
   // Control 1: el total de las líneas debe coincidir con el total impreso en el PDF
   if (d.totalPdf && Math.abs(total - d.totalPdf) > 1) {
