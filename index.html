@@ -411,6 +411,9 @@ function pintarDetalle() {
     ${gerencia && o.estado === 'POR_AUTORIZAR' ? `<div class="card"><h4>Decisión</h4>
       <div class="mini">Sin límite de autorización por ahora.</div>
       <div class="acc"><button class="ok" id="autorizar">✓ Autorizar</button><button class="no" id="rechazar">✕ Rechazar (con motivo)</button></div></div>` : ''}
+    ${esAdmin() && ['POR_AUTORIZAR', 'AUTORIZADA', 'RECHAZADA'].includes(o.estado) ? `<div class="card"><h4>Anular (solo administrador)</h4>
+      <div class="mini">La OC queda en el registro como "Anulada" con el motivo. No se borra.</div>
+      <div class="acc"><button class="no" id="anular">Anular OC</button></div></div>` : ''}
     <div class="card"><h4>Salida</h4>
       <div class="acc">
         <button id="pdf">Vista previa / Imprimir PDF</button>
@@ -434,6 +437,7 @@ function pintarDetalle() {
   if ($('#guardar')) $('#guardar').onclick = guardarCambios;
   if ($('#autorizar')) $('#autorizar').onclick = ventanaAutorizar;
   if ($('#rechazar')) $('#rechazar').onclick = ventanaRechazar;
+  if ($('#anular')) $('#anular').onclick = ventanaAnular;
   $('#pdf').onclick = imprimirOC;
   if ($('#wsp')) $('#wsp').onclick = ventanaEnviar;
 }
@@ -536,6 +540,30 @@ function ventanaRechazar() {
     if (await cambiarEstado('RECHAZADA', { motivo_rechazo: m })) pintarDetalle();
   };
 }
+function ventanaAnular() {
+  modal(`<h3>Anular OC ${S.oc.numero_oc}</h3>
+    <div class="mini">La OC no se borra: queda como "Anulada" en el registro y en el historial.</div>
+    <label class="l">Motivo</label><textarea id="motivo" class="w100" rows="3"></textarea>
+    <div class="acc" style="justify-content:flex-end"><button id="cancelAnul">Volver</button><button class="no" id="confAnul">Anular OC</button></div>`);
+  $('#cancelAnul').onclick = cerrarModal;
+  $('#confAnul').onclick = async () => {
+    const m = $('#motivo').value.trim();
+    if (!m) { $('#motivo').classList.add('dud'); return; }
+    cerrarModal();
+    await anularOC(m);
+  };
+}
+async function anularOC(motivo) {
+  try {
+    await api(`/rest/v1/oc_cabecera?id=eq.${S.oc.id}`, { method: 'PATCH', prefer: 'return=minimal', body: { estado: 'ANULADA' } });
+    await api('/rest/v1/oc_historial', { method: 'POST', prefer: 'return=minimal', body: { oc_id: S.oc.id, quien: S.uid, accion: 'ANULADA', detalle: { motivo } } });
+    S.oc.estado = 'ANULADA';
+    await cargarOCs();
+    await abrirOC(S.oc.id);
+    $('#msg').innerHTML = '<div class="card mini">OC anulada. Queda en el registro con el motivo.</div>';
+  } catch (e) { $('#msg').innerHTML = `<div class="error">No se pudo anular: ${esc(e.message)}</div>`; }
+}
+
 // Teléfono para WhatsApp: solo dígitos; un celular de 9 dígitos recibe el 56 (Chile)
 function telefonoWsp(texto) {
   let d = (texto || '').replace(/\D/g, '');
