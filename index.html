@@ -868,7 +868,10 @@ async function leerArchivo(f) {
           lin.push({ codigo: m[1], descripcion: m[3].trim(), cantidad: cant, precio_unitario: unit, total: tt, dudosa: Math.abs(cant * unit - tt) > 1 });
         }
       });
-      const suc = S.sucursales.find(s => up.includes(s.nombre.toUpperCase())) || (up.includes('AV ANDES') ? S.sucursales.find(s => s.codigo === 'ANDES') : null);
+      // Compara sin tildes: "San Martín" en el PDF debe reconocer la sucursal San Martín
+      const sinTilde = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+      const upSinTilde = sinTilde(texto);
+      const suc = S.sucursales.find(s => upSinTilde.includes(sinTilde(s.nombre))) || (up.includes('AV ANDES') ? S.sucursales.find(s => s.codigo === 'ANDES') : null);
       const dudosas = lin.filter(l => l.dudosa).length;
       S.subida = { origen: 'SUBIDA_PDF', visor: { tipo: 'pdf', url },
         sucursal_id: suc ? suc.id : (esEncargado() ? S.perfil.sucursal_id : ''), numero, fecha: fechaISO, rut, proveedor: prov,
