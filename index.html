@@ -273,10 +273,11 @@ function filtradas() {
     && (!S.sucFiltro || String(o.sucursal_id) === S.sucFiltro)
     && (!q || String(o.numero_oc).includes(q) || (o.proveedor_nombre || '').toLowerCase().includes(q) || (o.proveedor_rut || '').includes(q)))
     // por autorizar: la más antigua primero
-    .sort((a, b) => S.filtro === 'POR_AUTORIZAR' ? String(a.creada_en || a.fecha).localeCompare(String(b.creada_en || b.fecha)) : 0);
+    .sort((a, b) => S.filtro === 'POR_AUTORIZAR' ? String(a.fecha).localeCompare(String(b.fecha)) : 0);
 }
 // días que lleva una OC por autorizar (desde que se creó)
-const diasEspera = (o) => Math.floor((Date.now() - new Date(o.creada_en || o.fecha)) / 864e5);
+// se cuenta desde la fecha de la OC (las OC de Crux tienen como 'creada_en' el momento de la importación)
+const diasEspera = (o) => Math.max(0, Math.floor((Date.now() - new Date(o.fecha + 'T00:00:00')) / 864e5));
 // la lista se redibuja sola al buscar: no se toca el campo de busqueda (si no, se pierde el foco al escribir)
 function htmlResultados(ocs) {
   return `${ocs.length ? `
