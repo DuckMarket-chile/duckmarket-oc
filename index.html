@@ -144,6 +144,8 @@ const S = { token: null, uid: null, perfil: null, sucursales: [], ocs: [], nombr
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = (n) => Math.round(Number(n) || 0).toLocaleString('es-CL');
+// Precio unitario: conserva decimales (812,18); los totales siguen en pesos enteros.
+const precio = (n) => (Number(n) || 0).toLocaleString('es-CL', { maximumFractionDigits: 2 });
 // Números de las OC: la coma es separador de miles y el punto es decimal (como en los PDF de los proveedores).
 function numeroDigitado(s) {
   return Number(String(s == null ? '' : s).replace(/,/g, '').replace(/\s/g, '')) || 0;
@@ -380,7 +382,7 @@ function pintarDetalle() {
           <td>${esc(l.codigo || '')}</td>
           <td>${edita ? `<input data-i="${i}" data-c="descripcion" value="${esc(l.descripcion)}" class="w100 ${l.dudosa ? 'dud' : ''}">` : esc(l.descripcion)}${cambiada(i) ? ' <span class="mini">(modificada)</span>' : ''}</td>
           <td class="num">${edita ? `<input data-i="${i}" data-c="cantidad" value="${l.cantidad}" style="width:80px;text-align:right">` : Number(l.cantidad).toLocaleString('es-CL')}</td>
-          <td class="num">${edita ? `<input data-i="${i}" data-c="precio_unitario" value="${l.precio_unitario}" style="width:100px;text-align:right">` : num(l.precio_unitario)}</td>
+          <td class="num">${edita ? `<input data-i="${i}" data-c="precio_unitario" value="${l.precio_unitario}" style="width:100px;text-align:right">` : precio(l.precio_unitario)}</td>
           <td class="num" id="t${i}">${num(l.total)}</td></tr>`).join('')}</tbody></table></div>
       <div class="total">Total (IVA incluido) <span id="tot">${clp(total)}</span></div>
       ${edita ? `<div class="acc"><button id="masl">+ Agregar producto</button><button class="p" id="guardar">Guardar cambios</button></div>` : ''}
@@ -420,10 +422,10 @@ function resumenCambios() {
   const partes = [];
   S.lineas.forEach((l, i) => {
     const o = S.lineasOrig[i];
-    if (!o) { partes.push(`agregar ${l.descripcion} ${l.cantidad} x ${num(l.precio_unitario)}`); return; }
+    if (!o) { partes.push(`agregar ${l.descripcion} ${l.cantidad} x ${precio(l.precio_unitario)}`); return; }
     const c = [];
     if (Number(o.cantidad) !== Number(l.cantidad)) c.push(`cantidad ${o.cantidad} → ${l.cantidad}`);
-    if (Number(o.precio_unitario) !== Number(l.precio_unitario)) c.push(`precio ${num(o.precio_unitario)} → ${num(l.precio_unitario)}`);
+    if (Number(o.precio_unitario) !== Number(l.precio_unitario)) c.push(`precio ${precio(o.precio_unitario)} → ${precio(l.precio_unitario)}`);
     if (o.descripcion !== l.descripcion) c.push(`producto ${o.descripcion} → ${l.descripcion}`);
     if (c.length) partes.push(`${l.descripcion}: ${c.join(', ')}`);
   });
@@ -641,7 +643,7 @@ async function pdfOC(nombre) {
   for (const l of S.lineas) {
     T(40, y, 9, l.codigo || ''); T(120, y, 9, String(l.descripcion || '').slice(0, 52));
     T(400, y, 9, String(Number(l.cantidad)), false, 'der');
-    T(470, y, 9, clp(Number(l.precio_unitario)).replace('$ ', ''), false, 'der');
+    T(470, y, 9, precio(l.precio_unitario), false, 'der');
     T(555, y, 9, clp(Number(l.total)).replace('$ ', ''), false, 'der');
     y -= 15;
   }
@@ -704,7 +706,7 @@ function htmlOC(o, lineas) {
     <div style="text-align:center;font-size:11px;margin-bottom:6px">Local ${esc(suc.nombre || '')} · Emitida ${fch(o.fecha)}</div>
     <div class="prov"><span><b>PROVEEDOR:</b> ${esc(o.proveedor_nombre || '')}</span><span><b>RUT:</b> ${esc(o.proveedor_rut)}</span></div>
     <table style="margin-top:6px"><thead><tr><th>Código</th><th>Código barra</th><th>Producto</th><th class="num">Cantidad</th><th class="num">Precio unit.</th><th class="num">Total</th></tr></thead>
-    <tbody>${lineas.map(l => `<tr><td>${esc(l.codigo || '')}</td><td>${esc(l.codigo_barra || '')}</td><td>${esc(l.descripcion)}</td><td class="num">${Number(l.cantidad).toLocaleString('es-CL')}</td><td class="num">${num(l.precio_unitario)}</td><td class="num">${num(l.total)}</td></tr>`).join('')}</tbody></table>
+    <tbody>${lineas.map(l => `<tr><td>${esc(l.codigo || '')}</td><td>${esc(l.codigo_barra || '')}</td><td>${esc(l.descripcion)}</td><td class="num">${Number(l.cantidad).toLocaleString('es-CL')}</td><td class="num">${precio(l.precio_unitario)}</td><td class="num">${num(l.total)}</td></tr>`).join('')}</tbody></table>
     <div class="pie"><span><b>FECHA:</b> ${fch(o.fecha)}</span><span><b>TOTAL ORDEN COMPRA (IVA incluido): ${num(total)}</b></span></div>
     <div class="firmas"><div>FIRMA VENDEDOR</div><div>FIRMA ADMINISTRADOR</div></div>
   </div>`;
